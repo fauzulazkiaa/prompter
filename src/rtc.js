@@ -8,7 +8,7 @@ const CHUNK = 64 * 1024;
 export function startCameraShare(room) {
   if (!window.RTCPeerConnection) return () => {};
   const peers = {};
-  const pending = new Set();
+  const pending = new Map();
   room.takeChannels = {};
   const ch = 'rtc-' + room.id;
   room.sync.clear(ch);
@@ -17,28 +17,29 @@ export function startCameraShare(room) {
     if (pc) { try { pc.close(); } catch {} delete peers[sid]; }
     if (room.takeChannels[sid]) { delete room.takeChannels[sid]; room.emit('takechan'); }
   };
-  const tune = sender => {
+  const tune = (sender, small) => {
     try {
       const p = sender.getParameters();
       p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = 2500000;
-      p.encodings[0].scaleResolutionDownBy = 1.5;
+      p.encodings[0].maxBitrate = small ? 700000 : 2500000;
+      p.encodings[0].scaleResolutionDownBy = small ? 3 : 1.5;
       sender.setParameters(p).catch(() => {});
     } catch {}
   };
-  async function connect(sid) {
+  async function connect(sid, opt = {}) {
     close(sid);
     const stream = room.camStream;
-    if (!stream) { pending.add(sid); return; }
+    if (!stream) { pending.set(sid, opt); return; }
     pending.delete(sid);
     const pc = new RTCPeerConnection({ iceServers: ICE });
     peers[sid] = pc;
     const vt = stream.getVideoTracks()[0];
-    if (vt) tune(pc.addTrack(vt, stream));
-    const dc = pc.createDataChannel('takes', { ordered: true });
-    dc.binaryType = 'arraybuffer';
-    dc.onopen = () => { room.takeChannels[sid] = dc; room.emit('takechan'); };
-    dc.onclose = () => { if (room.takeChannels[sid] === dc) { delete room.takeChannels[sid]; room.emit('takechan'); } };
+    if (vt) tune(pc.addTrack(vt, stream), opt.preview);
+    // Pratinjau saja (mis. Prompter): tanpa jalur take, bitrate lebih rendah.
+    const dc = opt.preview ? null : pc.createDataChannel('takes', { ordered: true });
+    if (dc) dc.binaryType = 'arraybuffer';
+    if (dc) dc.onopen = () => { room.takeChannels[sid] = dc; room.emit('takechan'); };
+    if (dc) dc.onclose = () => { if (room.takeChannels[sid] === dc) { delete room.takeChannels[sid]; room.emit('takechan'); } };
     pc.onicecandidate = e => { if (e.candidate) room.sync.send('rtc-' + sid, { type: 'ice', from: room.id, cand: clean(e.candidate.toJSON()) }); };
     pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) close(sid); };
     const offer = await pc.createOffer();
@@ -47,7 +48,7 @@ export function startCameraShare(room) {
   }
   room.sync.listen(ch, m => {
     if (!m || !m.from) return;
-    if (m.type === 'want') connect(m.from).catch(() => {});
+    if (m.type === 'want') connect(m.from, { preview: !!m.preview }).catch(() => {});
     else if (m.type === 'answer' && peers[m.from]) peers[m.from].setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
     else if (m.type === 'ice' && peers[m.from]) peers[m.from].addIceCandidate(m.cand).catch(() => {});
     else if (m.type === 'bye') close(m.from);
@@ -55,7 +56,7 @@ export function startCameraShare(room) {
   const unsub = room.sub('camstream', () => {
     const stream = room.camStream;
     if (!stream) return;
-    [...pending].forEach(sid => connect(sid).catch(() => {}));
+    [...pending].forEach(([sid, opt]) => connect(sid, opt).catch(() => {}));
     const vt = stream.getVideoTracks()[0];
     Object.values(peers).forEach(pc => pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video' && vt) s.replaceTrack(vt).catch(() => {}); }));
   });
@@ -86,7 +87,7 @@ export async function sendTake(dc, t, meta, onProg) {
 }
 
 // Dijalankan di Studio: pratinjau dari kamera dan penerima take.
-export function createViewer(room, { onTake, onProgress } = {}) {
+export function createViewer(room, { onTake, onProgress, preview = false } = {}) {
   const pcs = {};
   const ch = 'rtc-' + room.id;
   room.sync.clear(ch);
@@ -130,7 +131,7 @@ export function createViewer(room, { onTake, onProgress } = {}) {
       pc.ondatachannel = e => { if (e.channel.label === 'takes') receive(camId, e.channel); };
       pc.onicecandidate = e => { if (e.candidate) room.sync.send('rtc-' + camId, { type: 'ice', from: room.id, cand: clean(e.candidate.toJSON()) }); };
       pc.onconnectionstatechange = () => onState && onState(pc.connectionState);
-      room.sync.send('rtc-' + camId, { type: 'want', from: room.id });
+      room.sync.send('rtc-' + camId, preview ? { type: 'want', from: room.id, preview: true } : { type: 'want', from: room.id });
     },
     stop(camId) {
       const pc = pcs[camId];

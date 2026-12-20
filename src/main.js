@@ -5,6 +5,7 @@ import { renderStudio } from './studio.js';
 import { renderCamera } from './camera.js';
 import { icon } from './icons.js';
 import { mountText } from './textview.js';
+import { mountPip } from './pip.js';
 
 /* global __APP_VERSION__ */
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
@@ -199,7 +200,7 @@ function renderStart(joinCode) {
         <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
         ${CFG ? '' : '<div class="banner bad">Sinkron belum aktif</div>'}`;
     }
-    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver">${C.esc(VERSION)}</p></main>`;
+    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver"><a href="../?intro">Tentang Prompter</a> · ${C.esc(VERSION)}</p></main>`;
     document.body.className = 'is-start';
     app.querySelectorAll('[data-count]').forEach(b => b.onclick = () => { count = +b.dataset.count; step = 'role'; draw(); });
     app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; setSetup({ count, role }); step = 'room'; draw(); });
@@ -597,7 +598,7 @@ function renderPrompter() {
     <div class="cd" id="cd" hidden></div>
     <div class="recbadge" id="recbadge" hidden></div>
     <div class="ptools show" id="ptools">
-      <div class="ptop">${header(`<span class="modepill" id="modepill" hidden>${icon('graduation-cap')}Latihan</span><span class="scenepill" id="scenepill" hidden></span><span class="camstats inline" data-camstat></span><button class="ibtn round glass" data-act="mirror-quick" aria-label="Cermin cepat">${icon('flip-horizontal-2')}</button>`)}</div>
+      <div class="ptop">${header(`<span class="modepill" id="modepill" hidden>${icon('graduation-cap')}Latihan</span><span class="scenepill" id="scenepill" hidden></span><span class="camstats inline" data-camstat></span><button class="ibtn round glass" id="pipbtn" hidden aria-label="Tampilkan gambar kamera">${icon('user-round')}</button><button class="ibtn round glass" data-act="mirror-quick" aria-label="Cermin cepat">${icon('flip-horizontal-2')}</button>`)}</div>
       <div class="pbar" id="pbar"></div>
       <div class="pinfo"><span data-out="wpm">130</span> kpm · <span data-out="left"></span></div>
     </div>
@@ -634,6 +635,7 @@ function renderPrompter() {
   drawBar();
   onCleanup(room.sub('devices', () => { const was = pbar.children.length > 2; if (was !== pro()) { drawBar(); room.emit('state'); } }));
   bindHeader(app); bindControls(panel); bindControls(tools);
+  mountPip(room, $('.prompter-view'), $('#pipbtn'), { icon, onCleanup });
   const closePanel = () => { panel.classList.remove('open'); setTimeout(() => { panel.hidden = true; }, 250); };
   $('#close').onclick = closePanel;
   panel.addEventListener('click', e => { if (e.target === panel) closePanel(); });

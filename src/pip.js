@@ -1,0 +1,78 @@
+// Jendela kecil gambar langsung dari HP Kamera di layar Prompter.
+// Hanya pratinjau (tanpa jalur take), redup saat merekam, posisinya bisa digeser ke dekat lensa.
+import { createViewer } from './rtc.js';
+
+const KEY = 'prompter:pip';
+const POS = ['tc', 'tr', 'br', 'bl', 'tl'];
+
+export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
+  if (!window.RTCPeerConnection) { if (toggleBtn) toggleBtn.hidden = true; return; }
+  let cfg = { show: true, pos: 'tc', big: false, cam: '' };
+  try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+
+  const el = document.createElement('div');
+  el.className = 'pip';
+  el.innerHTML = `
+    <video muted playsinline autoplay></video>
+    <div class="pip-wait">${icon('video')}<span>Menyambung…</span></div>
+    <button class="pip-name" data-p="cam" aria-label="Ganti kamera"></button>
+    <div class="pip-bar">
+      <button data-p="move" aria-label="Pindahkan">${icon('move')}</button>
+      <button data-p="size" aria-label="Ubah ukuran">${icon('maximize-2')}</button>
+      <button data-p="hide" aria-label="Sembunyikan">${icon('eye-off')}</button>
+    </div>`;
+  host.appendChild(el);
+  const video = el.querySelector('video'), wait = el.querySelector('.pip-wait'), name = el.querySelector('.pip-name');
+  ['pointerdown', 'pointerup', 'click', 'wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
+
+  const viewer = createViewer(room, { preview: true });
+  let watching = null, barT;
+  onCleanup(() => { viewer.stopAll(); el.remove(); clearTimeout(barT); });
+
+  const camList = () => Object.entries(room.devices || {})
+    .filter(([, d]) => d && d.role === 'camera' && d.cam && d.cam.ready)
+    .sort((a, b) => (b[1].cam.rec ? 1 : 0) - (a[1].cam.rec ? 1 : 0) || (a[1].name || '').localeCompare(b[1].name || ''));
+  const pick = () => {
+    const list = camList();
+    if (!list.length) return null;
+    return list.find(([id]) => id === cfg.cam) || list[0];
+  };
+
+  const apply = () => {
+    const c = pick();
+    const on = cfg.show && !!c;
+    el.hidden = !on;
+    el.className = `pip pos-${cfg.pos}${cfg.big ? ' big' : ''}${room.st.rec && room.st.rec.on ? ' dim' : ''}${el.classList.contains('bar') ? ' bar' : ''}`;
+    if (toggleBtn) { toggleBtn.hidden = !c; toggleBtn.classList.toggle('on', on); }
+    const id = on ? c[0] : null;
+    if (id !== watching) {
+      if (watching) viewer.stop(watching);
+      watching = id;
+      video.srcObject = null; wait.hidden = false;
+      if (id) viewer.watch(id, s => { video.srcObject = s; video.play().catch(() => {}); wait.hidden = true; }, st => { if (st === 'failed') { wait.hidden = false; wait.querySelector('span').textContent = 'Gagal tersambung'; } });
+    }
+    if (c) name.textContent = `${c[1].name || 'Kamera'}${camList().length > 1 ? ' ›' : ''}`;
+  };
+  const showBar = () => { el.classList.add('bar'); clearTimeout(barT); barT = setTimeout(() => el.classList.remove('bar'), 2500); };
+
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-p]');
+    if (!b) { showBar(); return; }
+    const k = b.dataset.p;
+    if (k === 'move') cfg.pos = POS[(POS.indexOf(cfg.pos) + 1) % POS.length];
+    else if (k === 'size') cfg.big = !cfg.big;
+    else if (k === 'hide') cfg.show = false;
+    else if (k === 'cam') {
+      const list = camList(); if (list.length < 2) { showBar(); return; }
+      const i = list.findIndex(([id]) => id === watching);
+      cfg.cam = list[(i + 1) % list.length][0];
+    }
+    save(); apply(); showBar();
+  });
+  if (toggleBtn) toggleBtn.onclick = e => { e.stopPropagation(); cfg.show = !cfg.show; save(); apply(); if (cfg.show) showBar(); };
+
+  apply();
+  ['devices', 'state'].forEach(k => onCleanup(room.sub(k, apply)));
+  return { el };
+}
