@@ -22,8 +22,25 @@
     steps.forEach(function (s, i) { s.classList.toggle('on', i === best); });
     shots.forEach(function (s, i) { s.classList.toggle('on', i === best); });
   }
+  // Di HP: gulir ke bawah menggeser langkah ke samping.
+  var story = document.querySelector('.story'), track = document.querySelector('.steps'), dots = document.querySelectorAll('.dots i');
+  var mq = window.matchMedia('(max-width: 820px)');
+  if (story) story.style.setProperty('--n', steps.length);
+  function slide() {
+    var r = story.getBoundingClientRect(), span = r.height - (innerHeight - 52);
+    var p = Math.min(1, Math.max(0, -r.top / Math.max(1, span)));
+    // Berhenti sebentar di tiap langkah: progres dibagi rata, lalu dihaluskan di sekitar tiap titik.
+    var f = p * (steps.length - 1), i = Math.floor(f), d = f - i;
+    var e = d < .25 ? 0 : d > .75 ? 1 : (d - .25) / .5; e = e * e * (3 - 2 * e);
+    var x = Math.min(steps.length - 1, i + e);
+    track.style.setProperty('--x', x.toFixed(4));
+    var on = Math.round(x);
+    steps.forEach(function (s, k) { s.classList.toggle('on', k === on); });
+    dots.forEach(function (s, k) { s.classList.toggle('on', k === on); });
+  }
+  function update() { if (mq.matches) slide(); else { track.style.removeProperty('--x'); cur = -1; pick(); } }
   var t = false;
-  addEventListener('scroll', function () { if (!t) { t = true; requestAnimationFrame(function () { t = false; pick(); }); } }, { passive: true });
-  addEventListener('resize', pick);
-  pick();
+  addEventListener('scroll', function () { if (!t) { t = true; requestAnimationFrame(function () { t = false; update(); }); } }, { passive: true });
+  addEventListener('resize', update);
+  update();
 })();
