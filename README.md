@@ -24,7 +24,7 @@ esbuild src/main.js --bundle --minify --format=iife --target=es2020,safari15 --d
 Tulis versi yang sama ke `app/version.json`, `version.json`, dan `?v=` di `app/index.html` serta `index.html`.
 
 ## Struktur
-- `index.html`, `landing/`: landing page. Link berkode ruangan dan perangkat yang pernah membuka aplikasi langsung diarahkan ke `app/`. Tambah `?intro` untuk tetap di landing page.
+- `index.html`, `landing/`: landing page. Hanya link berkode ruangan (termasuk dari QR) yang langsung diarahkan ke `app/`.
 - `app/`: aplikasi (hasil build, `config.js`, manifest). Sinkron memakai Firebase Realtime Database (`app/config.js`, aturan di `database.rules.json`).
 
 Ikon dari [Lucide](https://lucide.dev), lisensi ISC (`LICENSE-lucide.txt`).

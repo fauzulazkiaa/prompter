@@ -13,10 +13,9 @@
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <script>
-(function(){var h=location.hash,q=location.search;if(/[?&]intro\b/.test(q))return;var used=false;try{for(var i=0;i<localStorage.length;i++){if((localStorage.key(i)||'').indexOf('prompter:')===0){used=true;break}}}catch(e){}
-if(/^#[A-Za-z0-9]{4,8}/.test(h)||used)location.replace('app/'+q+h);})();
+(function(){var h=location.hash;if(/^#[A-Z0-9]{4,8}(\/|$)/.test(h))location.replace('app/'+location.search+h);})();
 </script>
-<link rel="stylesheet" href="landing/landing.css?v=202612201627">
+<link rel="stylesheet" href="landing/landing.css?v=202612201632">
 </head>
 <body>
 <nav class="lnav" id="lnav">
@@ -371,6 +370,6 @@ if(/^#[A-Za-z0-9]{4,8}/.test(h)||used)location.replace('app/'+q+h);})();
     <span><a href="https://github.com/fauzulazkiaa/prompter">Kode di GitHub</a> · Ikon <a href="https://lucide.dev">Lucide</a> (ISC)</span>
   </div>
 </footer>
-<script src="landing/landing.js?v=202612201627"></script>
+<script src="landing/landing.js?v=202612201632"></script>
 </body>
 </html>

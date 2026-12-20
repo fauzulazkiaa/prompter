@@ -200,7 +200,7 @@ function renderStart(joinCode) {
         <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
         ${CFG ? '' : '<div class="banner bad">Sinkron belum aktif</div>'}`;
     }
-    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver"><a href="../?intro">Tentang Prompter</a> · ${C.esc(VERSION)}</p></main>`;
+    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver"><a href="../">Tentang Prompter</a> · ${C.esc(VERSION)}</p></main>`;
     document.body.className = 'is-start';
     app.querySelectorAll('[data-count]').forEach(b => b.onclick = () => { count = +b.dataset.count; step = 'role'; draw(); });
     app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; setSetup({ count, role }); step = 'room'; draw(); });
