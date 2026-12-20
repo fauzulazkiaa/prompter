@@ -4,7 +4,7 @@
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.01em;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
-img{display:block;max-width:100%}
+img{display:block;max-width:100%;height:auto}
 .ic{width:24px;height:24px;flex:none}
 .ic.s{width:14px;height:14px}
 
@@ -131,3 +131,6 @@ h2.sm{font-size:clamp(32px,4.4vw,56px)}
 .steps .reveal:nth-child(2),.roles .reveal:nth-child(2),.feats .reveal:nth-child(3n+2){transition-delay:.08s}
 .steps .reveal:nth-child(3),.roles .reveal:nth-child(3),.feats .reveal:nth-child(3n){transition-delay:.16s}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.stage .phone,.laptop{transition:none}}
+
+.roomlink{position:relative;z-index:60;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;padding:10px 16px;background:#1d1d1f;border-bottom:1px solid var(--line);font-size:14px;color:#d2d2d7}
+.roomlink[hidden]{display:none}

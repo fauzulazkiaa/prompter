@@ -1,5 +1,8 @@
 // Animasi halaman: muncul saat digulir, perangkat bergerak, kalimat menyala kata demi kata.
 (function () {
+  // Link lama berkode ruangan (mis. #ABCD/kamera): tawarkan masuk, jangan dialihkan otomatis.
+  var m = /^#([A-Z0-9]{4,8})(\/[a-z]+)?$/.exec(location.hash);
+  if (m) { var rl = document.getElementById('roomlink'); document.getElementById('roomcode').textContent = m[1]; document.getElementById('roomgo').href = 'app/' + location.search + location.hash; rl.hidden = false; }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
