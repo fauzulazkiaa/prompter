@@ -589,7 +589,7 @@ body.is-studio{padding:0;height:100dvh;overflow:hidden;--bg:#161618;--card:#2323
 .pip.pos-tr{top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px)}
 .pip.pos-bl{bottom:calc(env(safe-area-inset-bottom) + 96px);left:calc(env(safe-area-inset-left) + 12px)}
 .pip.pos-br{bottom:calc(env(safe-area-inset-bottom) + 96px);right:calc(env(safe-area-inset-right) + 12px)}
-.pip-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:rgba(255,255,255,.6);font-size:11px;font-weight:600;text-align:center;padding:6px}
+.pip-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:rgba(255,255,255,.7);font-size:10px;line-height:1.25;font-weight:600;text-align:center;padding:8px}
 .pip-wait[hidden]{display:none}
 .pip-wait .ic{width:20px;height:20px}
 .pip-name{position:absolute;left:6px;right:6px;bottom:6px;font-size:10px;font-weight:600;color:#fff;background:rgba(0,0,0,.45);border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s;text-align:left}

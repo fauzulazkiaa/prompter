@@ -542,7 +542,14 @@ function openEditor() {
   const close = () => wrap.remove();
   wrap.querySelector('[data-x]').onclick = close;
   wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
-  wrap.querySelector('[data-save]').onclick = async () => { await room.setText(ta.value.replace(/\r\n/g, '\n')); await room.actions.reset(); close(); };
+  wrap.querySelector('[data-save]').onclick = () => {
+    // Tutup langsung; simpan ke ruangan di belakang supaya tombol terasa responsif walau koneksi lambat.
+    const text = ta.value.replace(/\r\n/g, '\n');
+    close();
+    Promise.resolve(room.setText(text)).then(() => room.actions.reset())
+      .then(() => toast('Naskah tersimpan'))
+      .catch(() => { localStorage.setItem('prompter:lastScript', text); toast('Naskah belum tersimpan ke ruangan. Cek koneksi lalu simpan lagi.'); });
+  };
   setTimeout(() => ta.focus(), 50);
 }
 

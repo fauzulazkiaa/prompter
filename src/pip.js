@@ -27,8 +27,8 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
   ['pointerdown', 'pointerup', 'click', 'wheel'].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
 
   const viewer = createViewer(room, { preview: true });
-  let watching = null, barT;
-  onCleanup(() => { viewer.stopAll(); el.remove(); clearTimeout(barT); });
+  let watching = null, barT, failT;
+  onCleanup(() => { viewer.stopAll(); el.remove(); clearTimeout(barT); clearTimeout(failT); });
 
   const camList = () => Object.entries(room.devices || {})
     .filter(([, d]) => d && d.role === 'camera' && d.cam && d.cam.ready)
@@ -50,7 +50,13 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
       if (watching) viewer.stop(watching);
       watching = id;
       video.srcObject = null; wait.hidden = false;
-      if (id) viewer.watch(id, s => { video.srcObject = s; video.play().catch(() => {}); wait.hidden = true; }, st => { if (st === 'failed') { wait.hidden = false; wait.querySelector('span').textContent = 'Gagal tersambung'; } });
+      clearTimeout(failT);
+      const msg = wait.querySelector('span'); msg.textContent = 'Menyambung…';
+      const fail = () => { wait.hidden = false; msg.textContent = 'Gambar belum masuk. Coba sambungkan kedua HP ke Wi‑Fi yang sama.'; };
+      if (id) {
+        failT = setTimeout(() => { if (!video.srcObject) fail(); }, 12000);
+        viewer.watch(id, s => { clearTimeout(failT); video.srcObject = s; video.play().catch(() => {}); wait.hidden = true; }, st => { if (st === 'failed' || st === 'disconnected') fail(); });
+      }
     }
     if (c) name.textContent = `${c[1].name || 'Kamera'}${camList().length > 1 ? ' ›' : ''}`;
   };
