@@ -201,7 +201,7 @@ export function renderCamera(room, ui) {
   function watchAudio() {
     const at = stream && stream.getAudioTracks()[0];
     if (!at) return;
-    const lost = () => { if (stream && stream.getAudioTracks()[0] !== at) return; if (rec) { restartAfterRec = true; showMsg('Suara mic terputus. Cek receiver mic.'); } else onDev(); };
+    const lost = () => { if (stream && stream.getAudioTracks()[0] !== at) return; if (rec) { restartAfterRec = true; note('Suara mic terputus. Cek receiver mic.'); } else onDev(); };
     at.addEventListener('ended', lost);
   }
   async function freshAudio() {
@@ -255,6 +255,7 @@ export function renderCamera(room, ui) {
     v.onplaying = () => setTimeout(unfreeze, 120);
     setTimeout(unfreeze, 1500);
     room.camStream = stream; room.emit('camstream');
+    window.dispatchEvent(new Event('prompter-rescale'));
     const vt = stream.getVideoTracks()[0];
     caps = (vt && vt.getCapabilities) ? vt.getCapabilities() : {};
     $('#torch').hidden = !caps.torch;
@@ -618,7 +619,7 @@ export function renderCamera(room, ui) {
     const thumb = await makeThumb(blob).catch(() => '');
     const audioOk = await hasAudioTrack(blob);
     lastNoAudio = !audioOk;
-    if (!audioOk) showMsg('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
+    if (!audioOk) note('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
     if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
     const take = { id: `${Date.now()}-${recN}-${room.id}`, n: recN, scene: recScene, room: room.code, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     try { await S.putTake(take); } catch { memTakes.unshift(take); }
@@ -671,7 +672,8 @@ export function renderCamera(room, ui) {
     if (sending || rec || !room.opts.autoSend) return;
     const dc = Object.values(room.takeChannels || {}).find(d => d.readyState === 'open');
     if (!dc) return;
-    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob);
+    const gone = n => (((room.takes || {})[n] || {}).del);
+    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob && !(x.room === room.code && gone(x.n)));
     if (!t) return;
     sending = true; sring.hidden = false; sring.style.setProperty('--p', 0);
     try {
@@ -684,6 +686,24 @@ export function renderCamera(room, ui) {
     refreshThumb();
     setTimeout(pump, 500);
   }
+  // Studio minta hapus salinan di HP ini (take bertanda del=2 di ruangan ini).
+  let pruning = false;
+  async function prune() {
+    if (pruning) return; pruning = true;
+    try {
+      const del = room.takes || {};
+      let n = 0;
+      for (const t of await getTakes()) {
+        if (t.room !== room.code || !del[t.n] || del[t.n].del !== 2) continue;
+        if (rec && t.n === recN) continue;
+        try { await S.delTake(t.id); } catch {}
+        const i = memTakes.indexOf(t); if (i >= 0) memTakes.splice(i, 1);
+        n++;
+      }
+      if (n) { refreshThumb(); readHealth(); }
+    } finally { pruning = false; }
+  }
+  onCleanup(room.sub('takes', prune)); setTimeout(prune, 1500);
   onCleanup(room.sub('takechan', () => setTimeout(pump, 500)));
   onCleanup(room.sub('opts', () => setTimeout(pump, 500)));
 

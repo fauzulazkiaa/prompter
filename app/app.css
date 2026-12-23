@@ -685,3 +685,16 @@ body.is-remote .r-orange{--a:#48484a;--b:#3a3a3c}
   .ptop .camstats.inline{display:none}
   .ptop .conn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+.tkdel{color:var(--muted);background:transparent}
+.tkdel:hover{color:var(--red);background:var(--ctl)}
+.alert-ic.danger{color:var(--red)}
+.alert-act.col{display:flex;flex-direction:column;gap:8px;width:100%}
+.alert-act.col .btn{width:100%}
+.alert-act.three{display:flex;flex-direction:column;gap:8px;width:100%}
+.alert-act.three .btn{width:100%}
+.btn.danger{background:var(--red);color:#fff}
+.armall{margin:8px 0 4px;align-self:flex-start}
+.take{grid-template-columns:auto minmax(0,1fr) auto}
+.tkf{max-width:170px}
+.fpair{display:inline-flex;gap:4px;align-items:center}
+html:has(body.is-camera),html:has(body.is-prompter){overflow:hidden;height:100%;width:100%;overscroll-behavior:none}

@@ -103,6 +103,18 @@ function openRoom(code) {
   startLeader(r);
   return r;
 }
+// iOS kadang membiarkan halaman tetap mengecil setelah HP diputar atau kamera dimulai ulang.
+// Pasang ulang viewport supaya skala kembali 1 di layar Kamera dan Prompter.
+(() => {
+  const m = document.querySelector('meta[name=viewport]');
+  if (!m) return;
+  const base = m.content;
+  let t = null;
+  const reset = () => { clearTimeout(t); t = setTimeout(() => { m.content = base.replace(',user-scalable=no', ''); requestAnimationFrame(() => { m.content = base; }); }, 250); };
+  window.addEventListener('orientationchange', reset);
+  window.addEventListener('prompter-rescale', reset);
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => { if (visualViewport.scale < 0.98 && /is-camera|is-prompter/.test(document.body.className)) reset(); });
+})();
 function setRole(role) { room.role = role; room.setPresence({ role, name: room.name }); }
 
 // Satu perangkat (yang id-nya terkecil) menjalankan aturan otomatis: berhenti di [JEDA] dan di akhir naskah.
@@ -150,7 +162,7 @@ function route() {
   if (role === 'prompter') return renderPrompter();
   if (role === 'remote') return renderRemote();
   if (role === 'camera') { setRole('camera'); return renderCamera(room, { app, onCleanup, recordToggle, mainAction, header, bindHeader, icon }); }
-  if (role === 'studio') { setRole('studio'); return renderStudio(room, { app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
+  if (role === 'studio') { setRole('studio'); return renderStudio(room, { armCams, app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
   if (role === 'pilih') return renderLobby();
   location.replace(`#${code}/${setup.role}`);
 }
@@ -297,7 +309,7 @@ async function pickScene(i) {
   if (sc) await room.actions.seek(sc.start);
 }
 function markGood(n) {
-  const rows = Object.values(room.takes || {}).filter(Boolean);
+  const rows = Object.values(room.takes || {}).filter(t => t && !t.del);
   const t = n != null ? room.takes[n] : rows.sort((a, b) => b.n - a.n)[0];
   if (!t) { toast('Belum ada take'); return; }
   const v = !t.good;
@@ -412,7 +424,7 @@ function bindControls(root) {
     root.querySelectorAll('[data-act="text"]').forEach(t => { t.innerHTML = t.classList.contains('pb') ? icon(s.playing ? 'pause' : 'play') : `${icon(s.playing ? 'pause' : 'play')}<span>Teks</span>`; t.hidden = !recMode() && !recOn; });
     root.querySelectorAll('[data-modeseg]').forEach(m => { m.hidden = cameraCount() === 0; m.children[0].classList.toggle('on', !pr); m.children[1].classList.toggle('on', pr); m.classList.toggle('locked', recOn); });
     root.querySelectorAll('[data-act="practice"]').forEach(b => { b.classList.toggle('on', pr); b.hidden = cameraCount() === 0; });
-    const lastT = Object.values(room.takes || {}).filter(Boolean).sort((a, b) => b.n - a.n)[0];
+    const lastT = Object.values(room.takes || {}).filter(t => t && !t.del).sort((a, b) => b.n - a.n)[0];
     root.querySelectorAll('[data-act="good"]').forEach(b => { b.hidden = !lastT; b.classList.toggle('on', !!(lastT && lastT.good)); });
     root.querySelectorAll('[data-out="wpm"]').forEach(w => { w.textContent = s.wpm; });
     root.querySelectorAll('[data-out="font"]').forEach(f => { f.textContent = v.font; });
@@ -451,8 +463,8 @@ function precheck() {
   const cams = Object.entries(room.devices || {}).filter(([, x]) => x.role === 'camera');
   cams.forEach(([id, c]) => {
     const nm = c.name || 'Kamera', cam = c.cam || {}, h = cam.health || {};
-    if (cam.armed === false) return;
-    if (!cam.ready) out.push([nm, 'video-off', 'Kamera belum menyala']);
+    if (cam.armed === false) { out.push([nm, 'video-off', 'Tidak ikut merekam (sakelar Ikut merekam mati)', id]); return; }
+    if (!cam.ready) out.push([nm, 'video-off', 'Kamera belum menyala. Buka halaman Kamera di HP itu']);
     if (h.free != null && h.free < 2e9) out.push([nm, 'hard-drive', `Memori tinggal ${gb(h.free)}`]);
     if (h.batt != null && h.batt < 20 && !h.chg) out.push([nm, 'battery-low', `Baterai ${h.batt}%`]);
     if (room.opts.needExtMic && cam.ready && !h.ext) out.push([nm, 'mic-off', 'Mikrofon eksternal belum tersambung']);
@@ -460,17 +472,33 @@ function precheck() {
   });
   return out;
 }
+// Nyalakan sakelar Ikut merekam di kamera tertentu (atau semua yang mati).
+function armCams(ids) {
+  const d = room.devices || {}, at = room.sync.now(), patch = {};
+  (ids || Object.keys(d).filter(id => d[id].role === 'camera' && d[id].cam && d[id].cam.armed === false))
+    .forEach(id => { patch[`${id}/ctl`] = { ...((d[id] || {}).ctl || {}), arm: true, at }; });
+  return Object.keys(patch).length ? room.sync.update('devices', patch) : Promise.resolve();
+}
 function askPrecheck(list) {
   return new Promise(res => {
+    const off = list.filter(x => x[3]).map(x => x[3]);
     const w = document.createElement('div');
     w.className = 'modal';
     w.innerHTML = `<div class="sheet alert"><div class="alert-ic">${icon('triangle-alert')}</div><b>Cek sebelum rekam</b>
       <ul class="checklist">${list.map(([n, ic, t]) => `<li>${icon(ic)}<span><b>${C.esc(n)}</b>${C.esc(t)}</span></li>`).join('')}</ul>
-      <div class="alert-act"><button class="btn" data-no>Batal</button><button class="btn primary" data-yes>Tetap rekam</button></div></div>`;
+      <div class="alert-act${off.length ? ' three' : ''}">${off.length ? `<button class="btn primary" data-arm>Nyalakan semua lalu rekam</button>` : ''}<button class="btn" data-no>Batal</button><button class="btn ${off.length ? '' : 'primary'}" data-yes>${off.length ? 'Rekam tanpa mereka' : 'Tetap rekam'}</button></div></div>`;
     document.body.appendChild(w);
     const done = v => { w.remove(); res(v); };
     w.querySelector('[data-no]').onclick = () => done(false);
     w.querySelector('[data-yes]').onclick = () => done(true);
+    const ab = w.querySelector('[data-arm]');
+    if (ab) ab.onclick = async () => {
+      ab.disabled = true; await armCams(off);
+      // Tunggu kamera melapor sakelarnya menyala (maks. 3 detik) supaya ikut take ini.
+      const t0 = Date.now();
+      while (Date.now() - t0 < 3000 && off.some(id => { const c = (room.devices || {})[id]; return c && c.cam && c.cam.armed === false; })) await new Promise(r => setTimeout(r, 150));
+      done(true);
+    };
   });
 }
 async function recordToggle() {

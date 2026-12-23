@@ -160,7 +160,7 @@ export function renderStudio(room, ui) {
   const drawScenes = () => {
     const sc = room.parsed.scenes, r = room.st.rec || {};
     const cur = typeof r.scene === 'number' ? r.scene : -1;
-    const takes = Object.values(room.takes || {}).filter(Boolean);
+    const takes = Object.values(room.takes || {}).filter(t => t && !t.del);
     $('#scenelist').innerHTML = sc.length ? `<button class="scrow ${cur < 0 ? 'on' : ''}" data-sc="-1"><b>Semua</b><span class="muted small">${takes.length} take</span></button>` + sc.map((x, i) => {
       const tk = takes.filter(t => t.scene === i), good = tk.some(t => t.good);
       return `<button class="scrow ${cur === i ? 'on' : ''}" data-sc="${i}"><span class="scn">${C.sceneLabel(i)}</span><span class="sct"><b>${C.esc(x.title)}</b><span class="muted small">${x.words} kata · ${C.fmtDur(x.words / room.st.wpm * 60000)} · ${tk.length} take</span></span>${good ? icon('star', 'gold') : ''}</button>`;
@@ -207,6 +207,7 @@ export function renderStudio(room, ui) {
   const recv = {};
   let dirHandle = null;
   const onTake = async (camId, meta, blob) => {
+    if (((room.takes || {})[meta.n] || {}).del) return; // take sudah dihapus di Studio
     const item = { id: meta.id, name: meta.name, n: meta.n, scene: meta.scene, dur: meta.dur, at: meta.at, by: meta.by, size: blob.size, type: meta.mime, blob, got: Date.now() };
     try { await S.putInbox(item); } catch { memInbox.unshift(item); }
     if (dirHandle) await writeToFolder(item).catch(() => {});
@@ -438,7 +439,7 @@ export function renderStudio(room, ui) {
     if (takesBusy) return;
     const box = $('#pane-takes');
     if (box.contains(document.activeElement) && document.activeElement.matches('input')) return;
-    const meta = Object.values(room.takes || {}).filter(Boolean).sort((a, b) => b.n - a.n);
+    const meta = Object.values(room.takes || {}).filter(t => t && !t.del).sort((a, b) => b.n - a.n);
     const inbox = await getInbox();
     const s = room.st;
     const live = s.rec && s.rec.on ? `<div class="take live">${icon('circle-dot')}<span>${s.rec.scene >= 0 ? C.sceneLabel(s.rec.scene) + ' · ' : ''}Take ${s.rec.n} sedang direkam</span></div>` : '';
@@ -454,7 +455,7 @@ export function renderStudio(room, ui) {
         return `<div class="take ${t.good ? 'good' : ''}">
           <button class="star" data-good="${t.n}" aria-label="Tandai bagus">${icon('star')}</button>
           <div class="tk"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}${t.sent ? ' · terkirim' : ''}${t.noAudio ? ' · <b class="warnt">tanpa suara</b>' : ''}</span>${marksOf(t).length ? `<span class="marks">${marksOf(t).map(ms => `<span class="mark" title="Salah ucap">${icon('flag')}${C.fmtDur(ms)}</span>`).join('')}</span>` : ''}</div>
-          <div class="tkf">${files.map(f => `<button class="fbtn" data-play="${C.esc(f.id)}" title="Putar ${C.esc(f.name)}">${icon('play')}${C.esc((f.by || '').slice(0, 10))}</button><button class="ibtn sm" data-dl="${C.esc(f.id)}" title="Unduh">${icon('download')}</button>`).join('')}</div>
+          <div class="tkf">${files.map(f => `<span class="fpair"><button class="fbtn" data-play="${C.esc(f.id)}" title="Putar ${C.esc(f.name)}">${icon('play')}${C.esc((f.by || '').slice(0, 10))}</button><button class="ibtn sm" data-dl="${C.esc(f.id)}" title="Unduh">${icon('download')}</button></span>`).join('')}<button class="ibtn sm tkdel" data-del="${t.n}" title="Hapus take" aria-label="Hapus Take ${t.n}">${icon('trash-2')}</button></div>
           <input class="note" data-note="${t.n}" placeholder="Catatan" value="${C.esc(t.note || '')}"></div>`;
       }).join('') : (live ? '' : `<div class="empty">${icon('clapperboard')}<span>Belum ada take</span></div>`)}</div>
       ${inbox.length ? `<p class="muted small pad">${inbox.length} file di Mac ini · ${gb(inbox.reduce((a, f) => a + (f.size || 0), 0))} <button class="linkbtn" id="clearinbox">Hapus semua</button></p>` : ''}`;
@@ -463,6 +464,7 @@ export function renderStudio(room, ui) {
     box.querySelectorAll('[data-note]').forEach(i => i.onchange = () => room.sync.update('takes', { [`${i.dataset.note}/note`]: i.value.slice(0, 200) }));
     box.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { const f = inbox.find(x => x.id === b.dataset.dl); if (!f) return; const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); });
     box.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const f = inbox.find(x => x.id === b.dataset.play); if (f) playFile(f); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => askDelete(+b.dataset.del, inbox.filter(f => f.n === +b.dataset.del)));
     const pd = box.querySelector('#pickdir');
     if (pd) pd.onclick = async () => {
       try {
@@ -477,6 +479,29 @@ export function renderStudio(room, ui) {
       const rows = [['Adegan', 'Take', 'Durasi', 'Bagus', 'Salah di', 'Catatan', 'Waktu'].join(','), ...meta.slice().reverse().map(t => [t.scene >= 0 ? C.sceneLabel(t.scene) : '', t.n, C.fmtDur(t.dur), t.good ? 'ya' : '', `"${marksOf(t).map(C.fmtDur).join(' ')}"`, `"${(t.note || '').replace(/"/g, '""')}"`, new Date(t.at).toLocaleString('id-ID')].join(','))].join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows], { type: 'text/csv' })); a.download = `take-${room.code}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
+  }
+  // Hapus take: di Mac saja, atau sekalian di HP Kamera supaya memori HP tidak penuh.
+  function askDelete(n, files) {
+    const t = (room.takes || {})[n] || {};
+    const label = `${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${n}`;
+    const w = document.createElement('div');
+    w.className = 'modal';
+    w.innerHTML = `<div class="sheet alert"><div class="alert-ic danger">${icon('trash-2')}</div><b>Hapus ${C.esc(label)}?</b>
+      <p class="muted small">${files.length ? `${files.length} file di Mac ini ikut terhapus. ` : ''}Take ini juga hilang dari daftar ruangan. Tidak bisa dibatalkan.</p>
+      <div class="alert-act col"><button class="btn danger" data-both>Hapus di Mac dan HP Kamera</button><button class="btn" data-mac>Hapus di Mac saja</button><button class="btn" data-no>Batal</button></div></div>`;
+    document.body.appendChild(w);
+    const close = () => w.remove();
+    w.querySelector('[data-no]').onclick = close;
+    w.addEventListener('click', e => { if (e.target === w) close(); });
+    const go = async phone => {
+      close();
+      for (const f of files) { await S.delInbox(f.id).catch(() => {}); const i = memInbox.indexOf(f); if (i >= 0) memInbox.splice(i, 1); }
+      await room.sync.update('takes', { [`${n}/del`]: phone ? 2 : 1, [`${n}/delAt`]: room.sync.now() });
+      ui.toast(phone ? `${label} dihapus di Mac. HP Kamera menghapus salinannya saat tersambung.` : `${label} dihapus dari Mac`);
+      drawTakes();
+    };
+    w.querySelector('[data-both]').onclick = () => go(true);
+    w.querySelector('[data-mac]').onclick = () => go(false);
   }
   function marksOf(t) { return Object.values((t && t.marks) || {}).filter(x => typeof x === 'number').sort((a, b) => a - b); }
   function playFile(f) {
@@ -507,6 +532,13 @@ export function renderStudio(room, ui) {
       </div>
       <p class="muted small pad">Wajah dicek tiap detik dari gambar pratinjau: terlalu gelap, terlalu terang, atau kurang tajam. Clap berbunyi dari Studio sekitar 1 detik setelah rekam mulai. Sisa baterai hanya terbaca di Chrome Android, iPhone tidak memberikannya ke browser.</p>`;
     $('#pane-rec').querySelectorAll('[data-optt]').forEach(b => b.onclick = () => room.setOpt(b.dataset.optt, !room.opts[b.dataset.optt]));
+    const offIds = camIds().filter(id => { const c = room.devices[id]; return c && c.cam && c.cam.armed === false; });
+    if (offIds.length) {
+      const b = document.createElement('button');
+      b.className = 'pillbtn armall'; b.innerHTML = `${icon('circle-dot')}Nyalakan semua (${offIds.length} kamera mati)`;
+      b.onclick = () => ui.armCams(offIds);
+      $('#pane-rec').querySelector('.checklist').after(b);
+    }
     const cp = $('#checkpill');
     cp.className = 'checkpill ' + (list.length ? 'warn' : 'ok');
     cp.innerHTML = list.length ? `${icon('triangle-alert')}${list.length}` : `${icon('circle-check')}Siap`;
