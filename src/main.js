@@ -248,7 +248,8 @@ function healthTags(c) {
   if (h.batt != null) out.push(`<span class="tag ${h.batt < 20 && !h.chg ? 'warn' : ''}">${icon(h.chg ? 'battery-charging' : h.batt < 20 ? 'battery-low' : 'battery')}${h.batt}%</span>`);
   else if (c && c.ready) out.push(`<span class="tag dim" title="Browser di HP ini tidak memberi tahu sisa baterai">${icon('battery')}—</span>`);
   if (h.free != null) out.push(`<span class="tag ${h.free < 2e9 ? 'warn' : ''}">${icon('hard-drive')}${gb(h.free)}</span>`);
-  if (h.mic) out.push(`<span class="tag ${h.ext ? 'ok' : ''}" title="${C.esc(h.mic)}">${icon('mic')}${h.ext ? 'Eksternal' : 'Bawaan'}</span>`);
+  if (h.noAudio) out.push(`<span class="tag warn" title="Take terakhir tanpa suara. Tes mic di HP kamera.">${icon('mic-off')}Tanpa suara</span>`);
+  else if (h.mic) out.push(`<span class="tag ${h.ext ? 'ok' : ''}" title="${C.esc(h.mic)}">${icon('mic')}${h.ext ? 'Eksternal' : 'Bawaan'}</span>`);
   return out.join('');
 }
 function devicesHTML() {

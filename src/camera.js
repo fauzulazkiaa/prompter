@@ -13,13 +13,24 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navi
 const MULTI = /triple|tiga|dual wide|lebar ganda|ganda lebar|dual|ganda/i;
 const WIDEMULTI = /triple|tiga|dual wide|lebar ganda|ganda lebar|ultra/i;
 const FRONT = /front|depan|user|facetime/i;
+const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(navigator.userAgent));
 
 function pickMime() {
   if (!window.MediaRecorder) return null;
-  const opts = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  // Safari: biarkan perekam memilih codec sendiri. String codec eksplisit bisa menghasilkan berkas tanpa suara dengan mic USB.
+  const opts = SAFARI ? ['video/mp4', 'video/mp4;codecs=avc1,mp4a', 'video/webm'] : ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return opts.find(t => MediaRecorder.isTypeSupported(t)) || '';
 }
 const isExtMic = label => !!label && !/(iphone|ipad|built.?in|bawaan|internal|default|^microphone$|^mikrofon$|android)/i.test(label);
+// Cek cepat dari awal berkas: apakah ada jalur suara (mp4: handler 'soun', webm: codec audio).
+async function hasAudioTrack(blob) {
+  try {
+    const head = new Uint8Array(await blob.slice(0, Math.min(blob.size, 512 * 1024)).arrayBuffer());
+    const txt = String.fromCharCode.apply(null, Array.from(head.subarray(0, 512 * 1024)).map(b => b < 32 || b > 126 ? 46 : b));
+    if (/soun/.test(txt) || /A_OPUS|A_AAC|A_VORBIS|mp4a/.test(txt)) return true;
+    return false;
+  } catch { return true; }
+}
 const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 const fmtZ = z => (z < 1 ? z.toFixed(1).replace(/^0/, '') : (Math.abs(z - Math.round(z)) < 0.05 ? String(Math.round(z)) : z.toFixed(1))) + '×';
 
@@ -30,6 +41,8 @@ export function renderCamera(room, ui) {
   let res = pref('res', '1080');
   let fps = +pref('fps', '30');
   let micId = pref('mic', '');
+  let audioMode = pref('audio', 'raw'); // raw: tanpa pemrosesan; std: bawaan browser
+  let meterTrack = null, lastNoAudio = false, beginning = false;
   let rearDev = pref('rearDev', '');
   let grid = pref('grid', '1') === '1';
   let showText = pref('text', '0') === '1';
@@ -149,6 +162,7 @@ export function renderCamera(room, ui) {
     const at = stream && stream.getAudioTracks()[0];
     h.mic = at ? (at.label || 'Mikrofon') : '';
     h.ext = isExtMic(h.mic);
+    if (lastNoAudio) h.noAudio = true;
     health = h; presence();
   }
   const hT = setInterval(readHealth, 20000);
@@ -177,6 +191,33 @@ export function renderCamera(room, ui) {
       return best ? best.deviceId : '';
     } catch { return ''; }
   }
+  async function micExists(id) {
+    try { const d = await navigator.mediaDevices.enumerateDevices(); const a = d.filter(x => x.kind === 'audioinput'); return !a.some(x => x.deviceId) || a.some(x => x.deviceId === id); } catch { return true; }
+  }
+  // Mic dicolok atau dicabut: sambung ulang selagi tidak merekam supaya track suara tidak mati diam-diam.
+  let devT = null, restartAfterRec = false;
+  const onDev = () => { clearTimeout(devT); devT = setTimeout(() => { if (rec) restartAfterRec = true; else if (!starting) start({ noPick: true }); }, 900); };
+  try { navigator.mediaDevices.addEventListener('devicechange', onDev); onCleanup(() => navigator.mediaDevices.removeEventListener('devicechange', onDev)); } catch {}
+  function watchAudio() {
+    const at = stream && stream.getAudioTracks()[0];
+    if (!at) return;
+    const lost = () => { if (stream && stream.getAudioTracks()[0] !== at) return; if (rec) { restartAfterRec = true; showMsg('Suara mic terputus. Cek receiver mic.'); } else onDev(); };
+    at.addEventListener('ended', lost);
+  }
+  async function freshAudio() {
+    // Pastikan perekam dapat track suara yang hidup; ganti bila mati.
+    const at = stream && stream.getAudioTracks()[0];
+    if (at && at.readyState === 'live' && !at.muted) return;
+    try {
+      const a = audioMode === 'std' ? {} : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      if (micId) a.deviceId = { ideal: micId };
+      const s2 = await navigator.mediaDevices.getUserMedia({ audio: a });
+      const nt = s2.getAudioTracks()[0];
+      if (at) { stream.removeTrack(at); at.stop(); }
+      if (nt) stream.addTrack(nt);
+      watchAudio(); setupMeter();
+    } catch {}
+  }
   let starting = false;
   async function start(opts = {}) {
     if (rec || starting) return;
@@ -186,7 +227,8 @@ export function renderCamera(room, ui) {
     const [w, h] = RES[res];
     const video = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } };
     if (facing === 'environment' && rearDev) video.deviceId = { exact: rearDev }; else video.facingMode = facing;
-    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const audio = audioMode === 'std' ? {} : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (micId && !(await micExists(micId))) { micId = ''; setPref('mic', ''); }
     if (micId) audio.deviceId = { exact: micId };
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video, audio });
@@ -221,6 +263,7 @@ export function renderCamera(room, ui) {
     setupExposure();
     applyWB();
     setupMeter();
+    watchAudio();
     starting = false;
     updChips(); readHealth(); presence();
   }
@@ -360,7 +403,10 @@ export function renderCamera(room, ui) {
       if (!at) return;
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (meterSrc) try { meterSrc.disconnect(); } catch {}
-      meterSrc = audioCtx.createMediaStreamSource(new MediaStream([at]));
+      // Meter memakai salinan track supaya Web Audio tidak mengganggu suara yang direkam.
+      if (meterTrack) try { meterTrack.stop(); } catch {}
+      meterTrack = at.clone();
+      meterSrc = audioCtx.createMediaStreamSource(new MediaStream([meterTrack]));
       analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
       meterSrc.connect(analyser);
     } catch {}
@@ -438,6 +484,40 @@ export function renderCamera(room, ui) {
   $('#rec').onclick = () => { resumeAudio(); mainAction(true); };
   $('#gal').onclick = () => openGallery();
 
+  // ---------- Tes mic: rekam 3 detik suara saja, lalu ukur yang benar-benar tersimpan ----------
+  async function testMic() {
+    const at = stream && stream.getAudioTracks()[0];
+    if (!at) return { saved: 0, live: 0, err: 'Kamera belum mendapat mic. Izinkan akses mikrofon lalu coba lagi.' };
+    const label = at.label;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+    } catch {}
+    const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', ''];
+    const t = types.find(x => !x || (window.MediaRecorder && MediaRecorder.isTypeSupported(x)));
+    let live = 0;
+    const buf = new Float32Array(1024);
+    const tick = setInterval(() => { try { if (analyser) { analyser.getFloatTimeDomainData(buf); for (const x of buf) live = Math.max(live, Math.abs(x)); } } catch {} }, 60);
+    try {
+      const ch = [];
+      const mr = new MediaRecorder(new MediaStream([at]), t ? { mimeType: t } : undefined);
+      mr.ondataavailable = e => e.data && e.data.size && ch.push(e.data);
+      const done = new Promise(r => { mr.onstop = r; });
+      mr.start(500);
+      await new Promise(r => setTimeout(r, 3000));
+      mr.stop(); await done;
+      clearInterval(tick);
+      const ab = await new Blob(ch, { type: mr.mimeType || t }).arrayBuffer();
+      const dec = await new Promise((ok, no) => { const p = audioCtx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
+      let saved = 0;
+      for (let c = 0; c < dec.numberOfChannels; c++) { const d = dec.getChannelData(c); for (let i = 0; i < d.length; i += 4) saved = Math.max(saved, Math.abs(d[i])); }
+      return { saved, live, label };
+    } catch {
+      clearInterval(tick);
+      return { saved: 0, live, label, err: live >= 0.01 ? `Mic ${label || ''} terdengar, tapi browser gagal menyimpan suaranya. Coba mode Standar.` : 'Tes mic gagal dijalankan di browser ini.' };
+    }
+  }
+
   // ---------- Pengaturan ----------
   async function openSettings() {
     if (rec) return;
@@ -455,6 +535,9 @@ export function renderCamera(room, ui) {
         <div class="setrow"><span>${icon('gauge')}FPS</span><div class="seg">${[24, 30, 60].map(f => `<button data-fps="${f}" class="${f === fps ? 'on' : ''}">${f}</button>`).join('')}</div></div>
         ${caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature ? `<label class="setrow"><span>${icon('thermometer')}White balance</span><select id="wb"><option value="auto">Otomatis</option>${[3200, 4000, 5000, 5600, 6500].filter(k => k >= caps.colorTemperature.min && k <= caps.colorTemperature.max).map(k => `<option value="${k}" ${String(k) === pref('wb', 'auto') ? 'selected' : ''}>${k}K</option>`).join('')}</select></label>` : ''}
         <label class="setrow"><span>${icon('mic')}Mikrofon</span><select id="mic"><option value="">Bawaan sistem</option>${mics.map(m => `<option value="${C.esc(m.deviceId)}" ${m.deviceId === micId ? 'selected' : ''}>${C.esc(m.label || 'Mikrofon')}</option>`).join('')}</select></label>
+        <div class="setrow"><span>${icon('audio-lines')}Mode suara</span><div class="seg"><button data-am="raw" class="${audioMode === 'raw' ? 'on' : ''}">Mentah</button><button data-am="std" class="${audioMode === 'std' ? 'on' : ''}">Standar</button></div></div>
+        <div class="setrow"><span>${icon('mic')}Tes mic</span><button class="pillbtn" id="mictest">Rekam 3 detik</button></div>
+        <p class="muted small" id="mictres">Cek apakah suara mic benar-benar ikut tersimpan.</p>
       </div>
     </div>`;
     document.body.appendChild(w);
@@ -462,6 +545,27 @@ export function renderCamera(room, ui) {
     w.querySelectorAll('[data-res]').forEach(b => b.onclick = () => { res = b.dataset.res; setPref('res', res); changed = true; w.querySelectorAll('[data-res]').forEach(x => x.classList.toggle('on', x === b)); });
     w.querySelectorAll('[data-fps]').forEach(b => b.onclick = () => { fps = +b.dataset.fps; setPref('fps', fps); changed = true; w.querySelectorAll('[data-fps]').forEach(x => x.classList.toggle('on', x === b)); });
     w.querySelector('#mic').onchange = e => { micId = e.target.value; setPref('mic', micId); changed = true; };
+    const setAm = m => { audioMode = m; setPref('audio', m); w.querySelectorAll('[data-am]').forEach(x => x.classList.toggle('on', x.dataset.am === m)); };
+    w.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { setAm(b.dataset.am); changed = true; });
+    w.querySelector('#mictest').onclick = async e => {
+      const btn = e.currentTarget, out = w.querySelector('#mictres');
+      btn.disabled = true;
+      if (changed) { changed = false; await start({ noPick: true }); }
+      out.textContent = 'Bicara sekarang…';
+      let r = await testMic();
+      if (r.saved < 0.01 && audioMode === 'raw') {
+        out.textContent = 'Suara belum masuk. Mencoba mode Standar…';
+        setAm('std'); await start({ noPick: true }); r = await testMic();
+        if (r.saved < 0.01) { setAm('raw'); await start({ noPick: true }); }
+      }
+      const name = r.label || 'mic';
+      out.textContent = r.err ? r.err
+        : r.saved >= 0.01 ? `Suara masuk dan tersimpan dari ${name} (puncak ${Math.min(100, Math.round(r.saved * 100))}%).${audioMode === 'std' ? ' Mode suara diganti ke Standar.' : ''}`
+        : r.live >= 0.01 ? `Mic ${name} terdengar, tapi suaranya tidak ikut tersimpan. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.`
+        : `Tidak ada suara dari ${name}. Cek receiver menyala dan terhubung ke transmitter, lalu tes ulang.`;
+      lastNoAudio = r.saved < 0.01; readHealth();
+      btn.disabled = false;
+    };
     const wb = w.querySelector('#wb');
     if (wb) wb.onchange = () => { setPref('wb', wb.value); applyWB(); presence(); };
     const close = () => { w.classList.add('closing'); setTimeout(() => w.remove(), 200); if (changed) start(); };
@@ -470,11 +574,17 @@ export function renderCamera(room, ui) {
   }
 
   // ---------- Rekaman ----------
-  function begin(n, scene) {
+  async function begin(n, scene) {
     if (mime === null) { showMsg('Browser ini tidak bisa merekam video'); return; }
     if (!stream) { showMsg('Kamera belum terbuka. Take tidak terekam.', 'Buka kamera'); return; }
+    if (beginning) return;
+    beginning = true;
+    try { await freshAudio(); } finally { beginning = false; }
+    if (rec) return;
     chunks = [];
-    try { rec = new MediaRecorder(stream, { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1), audioBitsPerSecond: 192000 }); }
+    const ropt = { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1) };
+    if (!SAFARI) ropt.audioBitsPerSecond = 192000;
+    try { rec = new MediaRecorder(stream, ropt); }
     catch { try { rec = new MediaRecorder(stream); } catch { showMsg('Perekam tidak bisa dimulai.'); return; } }
     recN = n; recScene = scene == null ? -1 : scene; recStart = room.sync.now();
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -506,9 +616,13 @@ export function renderCamera(room, ui) {
     const who = (room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12);
     const name = `${sc}T${p(recN)}-${who}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
     const thumb = await makeThumb(blob).catch(() => '');
+    const audioOk = await hasAudioTrack(blob);
+    lastNoAudio = !audioOk;
+    if (!audioOk) showMsg('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
+    if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
     const take = { id: `${Date.now()}-${recN}-${room.id}`, n: recN, scene: recScene, room: room.code, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     try { await S.putTake(take); } catch { memTakes.unshift(take); }
-    room.sync.update('takes', { [`${recN}/n`]: recN, [`${recN}/dur`]: dur, [`${recN}/at`]: recStart, [`${recN}/by`]: room.name, [`${recN}/size`]: blob.size, [`${recN}/scene`]: recScene });
+    room.sync.update('takes', { [`${recN}/noAudio`]: !audioOk, [`${recN}/n`]: recN, [`${recN}/dur`]: dur, [`${recN}/at`]: recStart, [`${recN}/by`]: room.name, [`${recN}/size`]: blob.size, [`${recN}/scene`]: recScene });
     refreshThumb();
     readHealth();
     setTimeout(pump, 800);

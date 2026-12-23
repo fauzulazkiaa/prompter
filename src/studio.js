@@ -453,7 +453,7 @@ export function renderStudio(room, ui) {
         const files = inbox.filter(f => f.n === t.n);
         return `<div class="take ${t.good ? 'good' : ''}">
           <button class="star" data-good="${t.n}" aria-label="Tandai bagus">${icon('star')}</button>
-          <div class="tk"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}${t.sent ? ' · terkirim' : ''}</span>${marksOf(t).length ? `<span class="marks">${marksOf(t).map(ms => `<span class="mark" title="Salah ucap">${icon('flag')}${C.fmtDur(ms)}</span>`).join('')}</span>` : ''}</div>
+          <div class="tk"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}${t.sent ? ' · terkirim' : ''}${t.noAudio ? ' · <b class="warnt">tanpa suara</b>' : ''}</span>${marksOf(t).length ? `<span class="marks">${marksOf(t).map(ms => `<span class="mark" title="Salah ucap">${icon('flag')}${C.fmtDur(ms)}</span>`).join('')}</span>` : ''}</div>
           <div class="tkf">${files.map(f => `<button class="fbtn" data-play="${C.esc(f.id)}" title="Putar ${C.esc(f.name)}">${icon('play')}${C.esc((f.by || '').slice(0, 10))}</button><button class="ibtn sm" data-dl="${C.esc(f.id)}" title="Unduh">${icon('download')}</button>`).join('')}</div>
           <input class="note" data-note="${t.n}" placeholder="Catatan" value="${C.esc(t.note || '')}"></div>`;
       }).join('') : (live ? '' : `<div class="empty">${icon('clapperboard')}<span>Belum ada take</span></div>`)}</div>
