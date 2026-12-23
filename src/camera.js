@@ -22,6 +22,8 @@ function pickMime() {
   const opts = SAFARI ? ['video/mp4', 'video/mp4;codecs=avc1,mp4a', 'video/webm'] : ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   return opts.find(t => MediaRecorder.isTypeSupported(t)) || '';
 }
+// Mentah, kualitas setinggi yang diizinkan browser: 48 kHz, stereo bila receiver memberi dua kanal.
+const RAW_AUDIO = () => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, sampleRate: { ideal: 48000 }, channelCount: { ideal: 2 } });
 const isExtMic = label => !!label && !/(iphone|ipad|built.?in|bawaan|internal|default|^microphone$|^mikrofon$|android)/i.test(label);
 // Cek cepat dari awal berkas: apakah ada jalur suara (mp4: handler 'soun', webm: codec audio).
 async function hasAudioTrack(blob) {
@@ -42,9 +44,8 @@ export function renderCamera(room, ui) {
   let res = pref('res', '1080');
   let fps = +pref('fps', '30');
   let micId = pref('mic', '');
-  // Mode Standar (pemrosesan suara browser) bikin suara mic eksternal jelek. Kembalikan sekali ke Mentah.
-  if (pref('audioMig', '') !== '2') { setPref('audio', 'raw'); setPref('audioMig', '2'); }
-  let audioMode = pref('audio', 'raw'); // raw: tanpa pemrosesan; std: bawaan browser
+  // Suara selalu mentah: tanpa peredam gema, peredam bising, atau penguat otomatis. Tidak ada mode cadangan berkualitas rendah.
+  try { localStorage.removeItem('prompter:cam:audio'); localStorage.removeItem('prompter:cam:audioMig'); } catch {}
   let darkRec = pref('darkRec', '1') === '1';
   let meterTrack = null, lastNoAudio = false, beginning = false;
   let rearDev = pref('rearDev', '');
@@ -170,7 +171,6 @@ export function renderCamera(room, ui) {
     h.mic = at ? (at.label || 'Mikrofon') : '';
     h.ext = isExtMic(h.mic);
     if (lastNoAudio) h.noAudio = true;
-    h.am = audioMode;
     health = h; presence();
   }
   const hT = setInterval(readHealth, 20000);
@@ -217,7 +217,7 @@ export function renderCamera(room, ui) {
     const at = stream && stream.getAudioTracks()[0];
     if (at && at.readyState === 'live' && !at.muted) return;
     try {
-      const a = audioMode === 'std' ? {} : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+      const a = RAW_AUDIO();
       if (micId) a.deviceId = { ideal: micId };
       const s2 = await navigator.mediaDevices.getUserMedia({ audio: a });
       const nt = s2.getAudioTracks()[0];
@@ -235,7 +235,7 @@ export function renderCamera(room, ui) {
     const [w, h] = RES[res];
     const video = { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } };
     if (facing === 'environment' && rearDev) video.deviceId = { exact: rearDev }; else video.facingMode = facing;
-    const audio = audioMode === 'std' ? {} : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    const audio = RAW_AUDIO();
     if (micId && !(await micExists(micId))) { micId = ''; setPref('mic', ''); }
     if (micId) audio.deviceId = { exact: micId };
     try {
@@ -525,10 +525,11 @@ export function renderCamera(room, ui) {
       const dec = await new Promise((ok, no) => { const p = audioCtx.decodeAudioData(ab, ok, no); if (p && p.catch) p.catch(no); });
       let saved = 0;
       for (let c = 0; c < dec.numberOfChannels; c++) { const d = dec.getChannelData(c); for (let i = 0; i < d.length; i += 4) saved = Math.max(saved, Math.abs(d[i])); }
-      return { saved, live, label };
+      const set = at.getSettings ? at.getSettings() : {};
+      return { saved, live, label, sr: set.sampleRate || dec.sampleRate, ch: set.channelCount || dec.numberOfChannels };
     } catch {
       clearInterval(tick);
-      return { saved: 0, live, label, err: live >= 0.01 ? `Mic ${label || ''} terdengar, tapi browser gagal menyimpan suaranya. Coba mode Standar.` : 'Tes mic gagal dijalankan di browser ini.' };
+      return { saved: 0, live, label, err: live >= 0.01 ? `Mic ${label || ''} terdengar, tapi browser gagal menyimpan suaranya. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.` : 'Tes mic gagal dijalankan di browser ini.' };
     }
   }
 
@@ -549,7 +550,6 @@ export function renderCamera(room, ui) {
         <div class="setrow"><span>${icon('gauge')}FPS</span><div class="seg">${[24, 30, 60].map(f => `<button data-fps="${f}" class="${f === fps ? 'on' : ''}">${f}</button>`).join('')}</div></div>
         ${caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature ? `<label class="setrow"><span>${icon('thermometer')}White balance</span><select id="wb"><option value="auto">Otomatis</option>${[3200, 4000, 5000, 5600, 6500].filter(k => k >= caps.colorTemperature.min && k <= caps.colorTemperature.max).map(k => `<option value="${k}" ${String(k) === pref('wb', 'auto') ? 'selected' : ''}>${k}K</option>`).join('')}</select></label>` : ''}
         <label class="setrow"><span>${icon('mic')}Mikrofon</span><select id="mic"><option value="">Bawaan sistem</option>${mics.map(m => `<option value="${C.esc(m.deviceId)}" ${m.deviceId === micId ? 'selected' : ''}>${C.esc(m.label || 'Mikrofon')}</option>`).join('')}</select></label>
-        <div class="setrow"><span>${icon('audio-lines')}Mode suara</span><div class="seg"><button data-am="raw" class="${audioMode === 'raw' ? 'on' : ''}">Mentah</button><button data-am="std" class="${audioMode === 'std' ? 'on' : ''}">Standar</button></div></div>
         <div class="setrow"><span>${icon('mic')}Tes mic</span><button class="pillbtn" id="mictest">Rekam 3 detik</button></div>
         <div class="setrow"><span>${icon('eye-off')}Layar gelap saat merekam</span><button class="switch ${darkRec ? 'on' : ''}" id="darkrec" role="switch" aria-checked="${darkRec}"></button></div>
         <p class="muted small" id="mictres">Cek apakah suara mic benar-benar ikut tersimpan.</p>
@@ -561,22 +561,15 @@ export function renderCamera(room, ui) {
     w.querySelectorAll('[data-fps]').forEach(b => b.onclick = () => { fps = +b.dataset.fps; setPref('fps', fps); changed = true; w.querySelectorAll('[data-fps]').forEach(x => x.classList.toggle('on', x === b)); });
     w.querySelector('#mic').onchange = e => { micId = e.target.value; setPref('mic', micId); changed = true; };
     w.querySelector('#darkrec').onclick = e => { setDarkRec(!darkRec); e.currentTarget.classList.toggle('on', darkRec); e.currentTarget.setAttribute('aria-checked', darkRec); };
-    const setAm = m => { audioMode = m; setPref('audio', m); w.querySelectorAll('[data-am]').forEach(x => x.classList.toggle('on', x.dataset.am === m)); };
-    w.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { setAm(b.dataset.am); changed = true; });
     w.querySelector('#mictest').onclick = async e => {
       const btn = e.currentTarget, out = w.querySelector('#mictres');
       btn.disabled = true;
       if (changed) { changed = false; await start({ noPick: true }); }
       out.textContent = 'Bicara sekarang…';
-      let r = await testMic();
-      if (r.saved < 0.01 && audioMode === 'raw') {
-        out.textContent = 'Suara belum masuk. Mencoba mode Standar…';
-        setAm('std'); await start({ noPick: true }); r = await testMic();
-        if (r.saved < 0.01) { setAm('raw'); await start({ noPick: true }); }
-      }
+      const r = await testMic();
       const name = r.label || 'mic';
       out.textContent = r.err ? r.err
-        : r.saved >= 0.01 ? `Suara masuk dan tersimpan dari ${name} (puncak ${Math.min(100, Math.round(r.saved * 100))}%).${audioMode === 'std' ? ' Mode suara diganti ke Standar.' : ''}`
+        : r.saved >= 0.01 ? `Suara masuk dan tersimpan dari ${name} tanpa pemrosesan (puncak ${Math.min(100, Math.round(r.saved * 100))}%${r.sr ? `, ${Math.round(r.sr / 1000)} kHz` : ''}${r.ch ? `, ${r.ch === 1 ? 'mono' : 'stereo'}` : ''}).`
         : r.live >= 0.01 ? `Mic ${name} terdengar, tapi suaranya tidak ikut tersimpan. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.`
         : `Tidak ada suara dari ${name}. Cek receiver menyala dan terhubung ke transmitter, lalu tes ulang.`;
       lastNoAudio = r.saved < 0.01; readHealth();
@@ -597,6 +590,7 @@ export function renderCamera(room, ui) {
     beginning = true;
     try { await freshAudio(); } finally { beginning = false; }
     if (rec) return;
+    { const at = stream.getAudioTracks()[0]; if (!at || at.readyState !== 'live') { note('Mic tidak terbaca. Take ini akan tanpa suara. Cek receiver mic.'); lastNoAudio = true; readHealth(); } }
     chunks = [];
     const ropt = { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1) };
     if (!SAFARI) ropt.audioBitsPerSecond = 192000;
@@ -769,16 +763,29 @@ export function renderCamera(room, ui) {
     else t.tidyFail = true;
     return t;
   }
-  async function saveTake(t) {
+  const CRIOS = /CriOS/.test(navigator.userAgent);
+  function downloadTake(t) {
+    const u = URL.createObjectURL(t.blob);
+    const a = document.createElement('a'); a.href = u; a.download = t.name; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    // Berkas besar butuh waktu dibaca; jangan cabut alamatnya terlalu cepat.
+    setTimeout(() => URL.revokeObjectURL(u), 180000);
+    note(CRIOS ? 'Berkas diunduh. Buka menu Chrome > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.' : 'Berkas diunduh. Buka app File > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.');
+  }
+  // Simpan ke Foto lewat lembar Bagikan (pilih Simpan Video). Bila browser menolak, sarankan Unduh.
+  async function saveTake(t, how = 'share') {
     const type = (t.type || 'video/mp4').split(';')[0];
+    if (how === 'dl') { downloadTake(t); t.saved = true; try { await S.putTake(t); } catch {} return true; }
     const file = new File([t.blob], t.name, { type });
+    let can = false;
+    try { can = !!navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })); } catch {}
+    if (!can) { note('Browser ini tidak bisa membuka lembar Bagikan untuk video. Ketuk Unduh.'); return false; }
     try {
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); }
-      else { const u = URL.createObjectURL(t.blob); const a = document.createElement('a'); a.href = u; a.download = t.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); note('Take tersimpan ke Unduhan. Buka app File untuk memindahkannya ke Foto.'); }
+      await navigator.share({ files: [file] });
       t.saved = true; try { await S.putTake(t); } catch {}
       return true;
     } catch (e) {
-      if (!e || e.name !== 'AbortError') note('Take belum tersimpan. Coba lagi, lalu pilih Simpan Video di lembar Bagikan.');
+      if (!e || e.name !== 'AbortError') note(`Lembar Bagikan gagal${e && e.name ? ` (${e.name})` : ''}. Ketuk Unduh untuk menyimpan berkasnya.`);
       return false;
     }
   }
@@ -799,7 +806,7 @@ export function renderCamera(room, ui) {
         <button class="gthumb" data-play="${i}" aria-label="Putar">${t.thumb ? `<img src="${t.thumb}" alt="">` : ''}<span>${icon('play')}</span></button>
         <div class="ginfo"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${(t.size / 1e6).toFixed(t.size < 1e7 ? 1 : 0)} MB · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
         <span class="gflags">${t.sent ? `<span class="flag ok">${icon('monitor-check')}Studio</span>` : ''}${t.saved ? `<span class="flag ok">${icon('check')}Foto</span>` : ''}</span>
-        <div class="gact"><button class="ibtn ${t.saved ? 'on' : 'primary'}" data-save="${i}" aria-label="Simpan ke Foto" title="Simpan ke Foto">${icon(t.saved ? 'check' : 'download')}</button><button class="ibtn" data-del="${i}" aria-label="Hapus" title="Hapus">${icon('trash-2')}</button></div></div></div>`).join('')
+        <div class="gact"><button class="ibtn ${t.saved ? 'on' : 'primary'}" data-save="${i}" aria-label="Simpan ke Foto" title="Simpan ke Foto">${icon(t.saved ? 'check' : 'share')}</button><button class="ibtn" data-dl="${i}" aria-label="Unduh berkas" title="Unduh berkas">${icon('download')}</button><button class="ibtn" data-del="${i}" aria-label="Hapus" title="Hapus">${icon('trash-2')}</button></div></div></div>`).join('')
         : `<div class="empty">${icon('images')}<span>Belum ada take</span></div>`;
       list.querySelectorAll('[data-play]').forEach(b => b.onclick = () => play(takes[+b.dataset.play]));
       list.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
@@ -813,6 +820,18 @@ export function renderCamera(room, ui) {
           return;
         }
         b.disabled = true; await saveTake(t); render();
+      });
+      list.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+        const t = takes[+b.dataset.dl];
+        if (!t.tidy && !t.tidyFail) {
+          b.disabled = true; b.innerHTML = '<i class="spin"></i>';
+          await tidyTake(t);
+          b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>Unduh</span>`;
+          note('Berkas siap. Ketuk Unduh sekali lagi.');
+          b.onclick = async () => { await saveTake(t, 'dl'); render(); };
+          return;
+        }
+        await saveTake(t, 'dl'); render();
       });
       list.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
         const t = takes[+b.dataset.del];
