@@ -28,3 +28,4 @@ Tulis versi yang sama ke `app/version.json`, `version.json`, dan `?v=` di `app/i
 - `app/`: aplikasi (hasil build, `config.js`, manifest). Sinkron memakai Firebase Realtime Database (`app/config.js`, aturan di `database.rules.json`).
 
 Ikon dari [Lucide](https://lucide.dev), lisensi ISC (`LICENSE-lucide.txt`).
+Berkas take dirapikan (tanpa encode ulang) dengan [Mediabunny](https://mediabunny.dev), lisensi MPL-2.0, dibundel tanpa diubah di `app/remux.js`.

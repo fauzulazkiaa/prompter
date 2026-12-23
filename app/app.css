@@ -698,3 +698,17 @@ body.is-remote .r-orange{--a:#48484a;--b:#3a3a3c}
 .tkf{max-width:170px}
 .fpair{display:inline-flex;gap:4px;align-items:center}
 html:has(body.is-camera),html:has(body.is-prompter){overflow:hidden;height:100%;width:100%;overscroll-behavior:none}
+/* Layar gelap saat merekam */
+.cam-dark{position:absolute;inset:0;z-index:60;background:#000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--sb) + 18px);touch-action:none}
+.cam-dark[hidden]{display:none}
+.cam-dark i{position:absolute;top:calc(var(--st) + 10px);left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--red);opacity:.3}
+.cam-dark small{color:#fff;font-size:12px;animation:dkfade 4s ease forwards}
+@keyframes dkfade{0%,60%{opacity:.4}100%{opacity:0}}
+#darkb.on{color:#fff}
+.gact .ibtn.ready{width:auto;padding:0 12px;gap:6px;background:var(--accent);color:#fff;font-weight:600;font-size:14px}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tc-st{font-size:11px;color:var(--muted);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.tc-st.live{color:var(--red)}
+.cam:not(.recording) #darkb{display:none}
+.cam.recording #darkb{order:-1}

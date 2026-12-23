@@ -3,6 +3,7 @@
 import * as C from './core.js';
 import { createViewer } from './rtc.js';
 import * as S from './store.js';
+import { tidyFile } from './remuxload.js';
 import { createMonitor, createScopes, BUILTIN, genLut, parseCube, analyzeFrame } from './monitor.js';
 
 const pref = (k, d) => localStorage.getItem('prompter:studio:' + k) ?? d;
@@ -28,10 +29,10 @@ export function renderStudio(room, ui) {
       <button class="bigbtn sm" data-act="main" aria-label="Rekam atau mulai" title="Spasi"></button>
       <button class="tbtn sm" data-act="fwd" aria-label="Maju 5 detik" title="→">${icon('rotate-cw')}</button>
       <button class="tbtn sm" data-act="para-next" aria-label="Paragraf berikutnya" title="]">${icon('skip-forward')}</button>
-      <div class="tc"><span class="tc-take" id="tctake">T—</span><span class="mini" data-out="left"></span></div>
+      <div class="tc"><span class="tc-take" id="tctake">T—</span><span class="mini" data-out="left"></span><span class="tc-st" id="tcst"></span></div>
     </div>
     <div class="sbar-r">
-      <button class="pillbtn" data-act="text" aria-label="Teks" title="P"></button>
+      <button class="pillbtn" data-act="text" aria-label="Jalankan teks tanpa merekam" title="Jalankan teks tanpa merekam (P)"></button>
       <button class="pillbtn flub" data-act="flub" aria-label="Tandai salah ucap" title="M">${icon('flag')}Salah</button>
       <button class="pillbtn" data-act="good" aria-label="Take bagus" title="G">${icon('star')}Bagus</button>
       <button class="tbtn sm" data-act="mirror-quick" aria-label="Cermin cepat" title="Cermin">${icon('flip-horizontal-2')}</button>
@@ -208,6 +209,11 @@ export function renderStudio(room, ui) {
   let dirHandle = null;
   const onTake = async (camId, meta, blob) => {
     if (((room.takes || {})[meta.n] || {}).del) return; // take sudah dihapus di Studio
+    if (!meta.tidy) {
+      // Berkas langsung dari perekam browser: rapikan supaya bisa diputar di QuickTime dan Finder.
+      const r = await tidyFile(blob, meta.mime);
+      if (r.ok) { blob = r.blob; meta = { ...meta, mime: r.type, name: meta.name.replace(/\.(mp4|webm)$/, r.type.includes('webm') ? '.webm' : '.mp4') }; }
+    }
     const item = { id: meta.id, name: meta.name, n: meta.n, scene: meta.scene, dur: meta.dur, at: meta.at, by: meta.by, size: blob.size, type: meta.mime, blob, got: Date.now() };
     try { await S.putInbox(item); } catch { memInbox.unshift(item); }
     if (dirHandle) await writeToFolder(item).catch(() => {});
@@ -336,6 +342,7 @@ export function renderStudio(room, ui) {
       <div class="dtags">${healthTags(c)}</div>
       <div class="group">
         <div class="setrow"><span>${icon('circle-dot')}Ikut merekam</span><button class="switch ${c.armed !== false ? 'on' : ''}" data-arm role="switch" aria-checked="${c.armed !== false}"></button></div>
+        <div class="setrow"><span>${icon('eye-off')}Layar gelap saat merekam</span><button class="switch ${c.dark !== false ? 'on' : ''}" data-dark role="switch" aria-checked="${c.dark !== false}"></button></div>
         <div class="setrow"><span>${icon('switch-camera')}Kamera</span>${seg([['environment', 'Belakang'], ['user', 'Depan']], c.facing || 'environment', 'data-facing')}</div>
         <div class="setrow"><span>${icon('aperture')}Resolusi</span>${seg([['720', '720p'], ['1080', '1080p'], ['2160', '4K']], c.res || cur.res, 'data-res')}</div>
         <div class="setrow"><span>${icon('gauge')}FPS</span>${seg([[24, '24'], [30, '30'], [60, '60']], c.fps || cur.fps, 'data-fps')}</div>
@@ -354,6 +361,7 @@ export function renderStudio(room, ui) {
       </div>
       <p class="muted small pad">${lacks.length ? `Browser di HP ini tidak membuka ${lacks.join(', ')}. ` : ''}Bukaan lensa HP tetap dan tidak bisa diatur.</p>`;
     box.querySelector('[data-arm]').onclick = () => send(sel, { arm: c.armed === false });
+    box.querySelector('[data-dark]').onclick = () => send(sel, { dark: c.dark === false });
     box.querySelectorAll('[data-facing]').forEach(b => b.onclick = () => send(sel, { facing: b.dataset.facing }));
     box.querySelectorAll('[data-res]').forEach(b => b.onclick = () => send(sel, { res: b.dataset.res }));
     box.querySelectorAll('[data-fps]').forEach(b => b.onclick = () => send(sel, { fps: +b.dataset.fps }));
@@ -545,6 +553,17 @@ export function renderStudio(room, ui) {
     cp.hidden = !cams.length;
   }
   $('#checkpill').onclick = () => showTab('rec');
+  // Status di samping tombol rekam: hitung mundur sampai teks jalan.
+  const tcst = $('#tcst');
+  const stT = setInterval(() => {
+    const s = room.st, r = s.rec || {}, now = room.sync.now();
+    const cv = C.cdView(s, now);
+    tcst.textContent = cv ? (cv.breath ? 'Tarik napas, teks segera jalan' : `Teks jalan dalam ${cv.num}`)
+      : r.on ? (s.playing ? 'Merekam, teks jalan' : 'Merekam, teks dijeda')
+      : (camIds().length ? 'Tekan rekam, teks ikut jalan' : '');
+    tcst.classList.toggle('live', !!r.on);
+  }, 200);
+  onCleanup(() => clearInterval(stT));
   drawRec(); ['devices', 'opts', 'vision'].forEach(k => onCleanup(room.sub(k, drawRec)));
 
   // ---------- Tampilan dan gerak ----------

@@ -376,7 +376,12 @@ function doAct(act, el) {
   const A = room.actions, v = room.vw, s = room.st;
   switch (act) {
     case 'main': return mainAction();
-    case 'text': return A.toggle();
+    case 'text': {
+      // Saat hitung mundur rekam, tombol teks langsung menjalankan teks (bukan menjedanya).
+      const now = room.sync.now();
+      if (s.rec && s.rec.on && s.playing && (s.t || 0) > now) return room.sync.update('state', { t: now });
+      return A.toggle();
+    }
     case 'back': return A.back(5);
     case 'fwd': return A.back(-5);
     case 'para-prev': return paraJump(-1);
@@ -421,7 +426,12 @@ function bindControls(root) {
       t.className = `${t.classList.contains('pb') ? 'pb main' : 'bigbtn'}${t.classList.contains('sm') ? ' sm' : ''} ${rm ? 'rec' : 'play'} ${recOn || (!rm && s.playing) ? 'on' : ''}`;
       t.innerHTML = rm ? `<i class="recdot-ic"></i>` : icon(s.playing ? 'pause' : 'play');
     });
-    root.querySelectorAll('[data-act="text"]').forEach(t => { t.innerHTML = t.classList.contains('pb') ? icon(s.playing ? 'pause' : 'play') : `${icon(s.playing ? 'pause' : 'play')}<span>Teks</span>`; t.hidden = !recMode() && !recOn; });
+    root.querySelectorAll('[data-act="text"]').forEach(t => {
+      // Di Studio labelnya jelas: tombol rekam sudah menjalankan teks, tombol ini untuk jeda atau mencoba teks tanpa merekam.
+      const lab = t.closest('.sbar') ? (recOn ? (s.playing ? 'Jeda teks' : 'Lanjut teks') : (s.playing ? 'Jeda teks' : 'Coba teks')) : 'Teks';
+      t.innerHTML = t.classList.contains('pb') ? icon(s.playing ? 'pause' : 'play') : `${icon(s.playing ? 'pause' : 'play')}<span>${lab}</span>`;
+      t.hidden = !recMode() && !recOn;
+    });
     root.querySelectorAll('[data-modeseg]').forEach(m => { m.hidden = cameraCount() === 0; m.children[0].classList.toggle('on', !pr); m.children[1].classList.toggle('on', pr); m.classList.toggle('locked', recOn); });
     root.querySelectorAll('[data-act="practice"]').forEach(b => { b.classList.toggle('on', pr); b.hidden = cameraCount() === 0; });
     const lastT = Object.values(room.takes || {}).filter(t => t && !t.del).sort((a, b) => b.n - a.n)[0];
