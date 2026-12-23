@@ -319,6 +319,7 @@ function scenesHTML() {
 
 function controlsHTML({ withScript = true, withView = true, compact = false } = {}) {
   return `<div class="ctl ${compact ? 'compact' : ''}">
+    <div class="ctl-a">
     <div class="camstats" data-camstat></div>
     <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}Rekam</button><button data-act="mode-practice">${icon('graduation-cap')}Latihan</button></div>
     <div data-scenebox></div>
@@ -331,6 +332,8 @@ function controlsHTML({ withScript = true, withView = true, compact = false } = 
     </div>
     <div class="subtrans"><button class="pillbtn" data-act="text" aria-label="Jalankan atau jeda teks"></button><span class="mini" data-out="left"></span><button class="pillbtn" data-act="good" aria-label="Tandai take terakhir bagus">${icon('star')}Bagus</button></div>
     <input class="scrub" type="range" data-in="pos" min="0" max="1000" value="0" aria-label="Posisi">
+    </div>
+    <div class="ctl-b">
     <div class="group">
       <div class="steprow">
         <span class="stp-ic" title="Kecepatan">${icon('gauge')}<span>Kecepatan</span></span>
@@ -350,7 +353,8 @@ function controlsHTML({ withScript = true, withView = true, compact = false } = 
       ${withView ? `<button class="ibtn" data-act="mirror" aria-label="Cermin" title="Cermin">${icon('flip-horizontal-2')}</button>` : ''}
       <button class="ibtn" data-act="cd" aria-label="Hitung mundur" title="Hitung mundur">${icon('timer')}<small data-out="cd"></small></button>
       <button class="ibtn" data-act="link" aria-label="Tombol utama ikut merekam" title="Tombol utama ikut merekam" data-linkbtn>${icon('link')}</button>
-      ${withScript ? `<button class="ibtn" data-act="script" aria-label="Edit naskah" title="Edit naskah">${icon('square-pen')}</button>` : ''}
+    </div>
+    ${withScript ? `<button class="pillbtn edbtn" data-act="script" aria-label="Edit naskah">${icon('square-pen')}Edit naskah</button>` : ''}
     </div>
   </div>`;
 }

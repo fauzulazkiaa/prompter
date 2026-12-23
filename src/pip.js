@@ -9,6 +9,7 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
   if (!window.RTCPeerConnection) { if (toggleBtn) toggleBtn.hidden = true; return; }
   let cfg = { show: true, pos: 'tc', big: false, cam: '' };
   try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+  const landMq = window.matchMedia('(orientation: landscape)');
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
 
   const el = document.createElement('div');
@@ -28,7 +29,9 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
 
   const viewer = createViewer(room, { preview: true });
   let watching = null, barT, failT;
-  onCleanup(() => { viewer.stopAll(); el.remove(); clearTimeout(barT); clearTimeout(failT); });
+  const onRot = () => apply();
+  landMq.addEventListener ? landMq.addEventListener('change', onRot) : landMq.addListener(onRot);
+  onCleanup(() => { viewer.stopAll(); el.remove(); clearTimeout(barT); clearTimeout(failT); host.classList.remove('pr-t', 'pr-b', 'pr-l', 'pr-r', 'pr-big'); landMq.removeEventListener ? landMq.removeEventListener('change', onRot) : landMq.removeListener(onRot); });
 
   const camList = () => Object.entries(room.devices || {})
     .filter(([, d]) => d && d.role === 'camera' && d.cam && d.cam.ready)
@@ -39,11 +42,19 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
     return list.find(([id]) => id === cfg.cam) || list[0];
   };
 
+  // Saat HP miring, jendela pindah ke sisi kiri atau kanan; teks diberi ruang supaya tidak tertutup.
+  const side = () => (cfg.pos === 'tl' || cfg.pos === 'bl') ? 'l' : 'r';
   const apply = () => {
     const c = pick();
     const on = cfg.show && !!c;
+    const land = landMq.matches;
     el.hidden = !on;
-    el.className = `pip pos-${cfg.pos}${cfg.big ? ' big' : ''}${room.st.rec && room.st.rec.on ? ' dim' : ''}${el.classList.contains('bar') ? ' bar' : ''}`;
+    el.className = `pip pos-${cfg.pos}${land ? ` land side-${side()}` : ''}${cfg.big ? ' big' : ''}${room.st.rec && room.st.rec.on ? ' dim' : ''}${el.classList.contains('bar') ? ' bar' : ''}`;
+    host.classList.remove('pr-t', 'pr-b', 'pr-l', 'pr-r', 'pr-big');
+    if (on) {
+      host.classList.add(land ? `pr-${side()}` : (cfg.pos[0] === 'b' ? 'pr-b' : 'pr-t'));
+      if (cfg.big) host.classList.add('pr-big');
+    }
     if (toggleBtn) { toggleBtn.hidden = !c; toggleBtn.classList.toggle('on', on); }
     const id = on ? c[0] : null;
     if (id !== watching) {
@@ -66,7 +77,7 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
     const b = e.target.closest('[data-p]');
     if (!b) { showBar(); return; }
     const k = b.dataset.p;
-    if (k === 'move') cfg.pos = POS[(POS.indexOf(cfg.pos) + 1) % POS.length];
+    if (k === 'move') cfg.pos = landMq.matches ? (side() === 'r' ? 'tl' : 'tr') : POS[(POS.indexOf(cfg.pos) + 1) % POS.length];
     else if (k === 'size') cfg.big = !cfg.big;
     else if (k === 'hide') cfg.show = false;
     else if (k === 'cam') {

@@ -16,10 +16,13 @@ export function mountText(box, room, { scale = 1, applyMirror = true, readline =
     txt.style.fontFamily = (C.FAMILIES[o.family] || C.FAMILIES.sans)[0];
     txt.style.fontSize = font + 'px';
     txt.style.lineHeight = o.lh;
-    txt.style.paddingLeft = txt.style.paddingRight = `max(${o.margin}%, env(safe-area-inset-left))`;
+    const sx = applyMirror && v.mirror ? -1 : 1, sy = applyMirror && o.flipV ? -1 : 1;
+    // Jarak aman dari notch per sisi. Saat dicermin, padding kiri tampil di kanan.
+    const saL = 'var(--sa-l, env(safe-area-inset-left))', saR = 'var(--sa-r, env(safe-area-inset-right))';
+    txt.style.paddingLeft = `max(${o.margin}%, calc(${sx < 0 ? saR : saL} + 16px))`;
+    txt.style.paddingRight = `max(${o.margin}%, calc(${sx < 0 ? saL : saR} + 16px))`;
     txt.style.paddingTop = Math.max(0, lineY - font * o.lh * 0.5) + 'px';
     txt.style.paddingBottom = (H - lineY) + 'px';
-    const sx = applyMirror && v.mirror ? -1 : 1, sy = applyMirror && o.flipV ? -1 : 1;
     stage.style.transform = `scale(${sx},${sy})`;
     box.classList.toggle('dim', !!o.dim);
     box.style.setProperty('--line-y', (o.flipV && applyMirror ? H - lineY : lineY) + 'px');
