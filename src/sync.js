@@ -27,7 +27,7 @@ function firebaseSync(code, cfg) {
   let offset = 0;
   const unsubs = [];
   unsubs.push(onValue(ref(db, '.info/serverTimeOffset'), s => { offset = s.val() || 0; }));
-  let me = null, meInfo = null;
+  let me = null, meInfo = null, meWatch = null;
   const connCbs = [];
   unsubs.push(onValue(ref(db, '.info/connected'), s => {
     const ok = !!s.val();
@@ -82,6 +82,9 @@ function firebaseSync(code, cfg) {
       meInfo = info;
       onDisconnect(me).remove();
       set(me, { ...info, seen: serverTimestamp() });
+      // Dihapus dari ruangan padahal masih terbuka: daftar ulang dengan data lengkap.
+      if (meWatch) meWatch();
+      meWatch = onValue(me, sn => { if (!sn.exists() && connected && meInfo) set(me, { ...meInfo, seen: serverTimestamp() }).catch(() => {}); });
       clearInterval(beat);
       beat = setInterval(() => update(me, { seen: serverTimestamp() }), 10000);
       return next => { next = JSON.parse(JSON.stringify(next)); meInfo = { ...meInfo, ...next }; update(me, { ...next, seen: serverTimestamp() }); };
@@ -92,10 +95,16 @@ function firebaseSync(code, cfg) {
     async destroy() {
       await update(ref(db, `${root}/meta`), { closed: true });
       await new Promise(r => setTimeout(r, 1500));
+      if (meWatch) { meWatch(); meWatch = null; }
+      meInfo = null; clearInterval(beat);
       await remove(ref(db, root));
     },
+    // Singkirkan perangkat lain dari daftar ruangan.
+    removeDevice(id) { return remove(ref(db, `${root}/devices/${id}`)).catch(e => report('devices', e)); },
     close() {
       clearInterval(beat);
+      if (meWatch) meWatch();
+      meInfo = null;
       if (me) remove(me);
       unsubs.forEach(u => u());
     }
@@ -202,6 +211,7 @@ function localSync(code) {
     listen(channel, cb) { (msgSubs[channel] = msgSubs[channel] || []).push(cb); },
     clear() { return Promise.resolve(); },
     touch() { const m = read('meta') || {}; write('meta', { ...m, t: Date.now() }); return Promise.resolve(); },
+    removeDevice(id) { const d = read('devices') || {}; delete d[id]; write('devices', d); return Promise.resolve(); },
     async destroy() {
       write('meta', { ...(read('meta') || {}), closed: true });
       await new Promise(r => setTimeout(r, 1500));

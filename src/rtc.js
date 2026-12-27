@@ -2,6 +2,16 @@
 // Sinyal lewat ruangan yang sama (Firebase).
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const clean = o => JSON.parse(JSON.stringify(o));
+// Kandidat ICE bisa datang sebelum offer/answer selesai dipasang. Tanpa antrean,
+// kandidat itu ditolak diam-diam dan sambungan kadang gagal (layar hitam).
+function iceQ(pc) {
+  const q = [];
+  pc._ice = {
+    add(c) { if (pc.remoteDescription && pc.remoteDescription.type) pc.addIceCandidate(c).catch(() => {}); else q.push(c); },
+    flush() { q.splice(0).forEach(c => pc.addIceCandidate(c).catch(() => {})); }
+  };
+  return pc;
+}
 const CHUNK = 64 * 1024;
 
 // Dijalankan di HP berperan Kamera.
@@ -41,7 +51,7 @@ export function startCameraShare(room) {
     pending.delete(sid);
     if (Object.keys(peers).length >= MAX_VIEWERS) return;
     kind[sid] = !!opt.preview;
-    const pc = new RTCPeerConnection({ iceServers: ICE });
+    const pc = iceQ(new RTCPeerConnection({ iceServers: ICE }));
     peers[sid] = pc;
     const vt = stream.getVideoTracks()[0];
     if (vt) tune(pc.addTrack(vt, stream), opt.preview);
@@ -59,8 +69,8 @@ export function startCameraShare(room) {
   room.sync.listen(ch, m => {
     if (!m || !m.from) return;
     if (m.type === 'want') connect(m.from, { preview: !!m.preview }).catch(() => {});
-    else if (m.type === 'answer' && peers[m.from]) peers[m.from].setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
-    else if (m.type === 'ice' && peers[m.from]) peers[m.from].addIceCandidate(m.cand).catch(() => {});
+    else if (m.type === 'answer' && peers[m.from]) { const pc = peers[m.from]; pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).then(() => pc._ice.flush()).catch(() => {}); }
+    else if (m.type === 'ice' && peers[m.from]) peers[m.from]._ice.add(m.cand);
     else if (m.type === 'bye') close(m.from);
   });
   const unsub = room.sub('camstream', () => {
@@ -112,11 +122,12 @@ export function createViewer(room, { onTake, onProgress, preview = false } = {})
     if (!m || !m.from) return;
     const pc = pcs[m.from];
     if (m.type === 'offer' && pc) {
-      await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+      try { await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); } catch { return; }
+      pc._ice.flush();
       const ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
       room.sync.send('rtc-' + m.from, { type: 'answer', from: room.id, sdp: ans.sdp });
-    } else if (m.type === 'ice' && pc) pc.addIceCandidate(m.cand).catch(() => {});
+    } else if (m.type === 'ice' && pc) pc._ice.add(m.cand);
   });
   const receive = (camId, dc) => {
     dc.binaryType = 'arraybuffer';
@@ -141,7 +152,7 @@ export function createViewer(room, { onTake, onProgress, preview = false } = {})
   return {
     watch(camId, onStream, onState) {
       this.stop(camId);
-      const pc = new RTCPeerConnection({ iceServers: ICE });
+      const pc = iceQ(new RTCPeerConnection({ iceServers: ICE }));
       pcs[camId] = pc;
       pc.addTransceiver('video', { direction: 'recvonly' });
       pc.ontrack = e => onStream(e.streams[0] || new MediaStream([e.track]));

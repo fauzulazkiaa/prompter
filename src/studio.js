@@ -267,19 +267,70 @@ export function renderStudio(room, ui) {
   onCleanup(() => viewer && viewer.stopAll());
 
   const camIds = () => { const d = room.devices || {}; return Object.keys(d).filter(id => d[id].role === 'camera'); };
-  function watch(id) {
-    if (!viewer) return;
-    const tile = tiles[id];
-    tile && tile.classList.add('connecting');
-    viewer.watch(id, s => { streams[id] = s; const v = tile && tile.querySelector('video'); if (v) v.srcObject = s; tile && tile.classList.remove('connecting', 'failed'); if (id === sel) showSel(); },
-      state => { if (state === 'failed' || state === 'disconnected') tile && tile.classList.add('failed'); });
+  // Sambungan video ke tiap kamera: coba ulang otomatis sampai 3 kali, lalu tampilkan tombol Coba lagi.
+  const conn = {};
+  const setTile = (id, st) => {
+    const t = tiles[id]; if (!t) return;
+    conn[id] = { ...(conn[id] || {}), st };
+    t.classList.toggle('connecting', st === 'connecting');
+    t.classList.toggle('failed', st === 'failed');
+    paintTile(id);
+  };
+  function watch(id, manual = false) {
+    if (!viewer || !tiles[id]) return;
+    const c = conn[id] = conn[id] || { tries: 0 };
+    if (manual) c.tries = 0;
+    c.tries++;
+    clearTimeout(c.dog); clearTimeout(c.retry);
+    setTile(id, 'connecting');
+    const again = () => {
+      clearTimeout(c.dog); clearTimeout(c.retry);
+      if (!tiles[id]) return;
+      if (c.tries < 3) { c.retry = setTimeout(() => watch(id), 1500 * c.tries); setTile(id, 'connecting'); }
+      else { viewer.stop(id); setTile(id, 'failed'); }
+    };
+    // Tidak ada gambar dalam 12 detik: anggap gagal dan coba lagi.
+    c.dog = setTimeout(again, 12000);
+    viewer.watch(id, s => {
+      clearTimeout(c.dog); c.tries = 0;
+      streams[id] = s; const v = tiles[id] && tiles[id].querySelector('video'); if (v) v.srcObject = s;
+      setTile(id, 'ok'); if (id === sel) showSel();
+    }, state => {
+      if (state === 'connected') { clearTimeout(c.dog); c.tries = 0; setTile(id, 'ok'); }
+      else if (state === 'failed') again();
+      else if (state === 'disconnected') { clearTimeout(c.retry); c.retry = setTimeout(() => { if (conn[id] && conn[id].st !== 'ok') again(); }, 5000); setTile(id, 'connecting'); }
+    });
+  }
+  onCleanup(() => Object.values(conn).forEach(c => { clearTimeout(c.dog); clearTimeout(c.retry); }));
+  function paintTile(id) {
+    const t = tiles[id], x = (room.devices || {})[id]; if (!t) return;
+    const c = x && x.cam || {}, gone = ui.isStale(x), st = (conn[id] || {}).st;
+    const msg = gone ? 'Terputus' : !c.ready ? 'Kamera belum menyala' : st === 'failed' ? 'Gagal tersambung' : st === 'connecting' || !streams[id] ? 'Menyambung…' : '';
+    const el = t.querySelector('.st-state');
+    el.innerHTML = msg ? `${msg}${st === 'failed' && !gone && c.ready ? '<b class="st-retry">Coba lagi</b>' : ''}` : '';
+    el.hidden = !msg;
+    t.classList.toggle('stale', gone);
+    if (id === sel) paintEmpty();
+  }
+  // Monitor besar tanpa gambar: jelaskan sebabnya dan beri jalan keluar.
+  function paintEmpty() {
+    const e = $('#vempty');
+    if (!sel) { e.hidden = false; e.innerHTML = `${icon('video')}<span>Belum ada kamera</span>`; return; }
+    if (streams[sel] && (conn[sel] || {}).st !== 'failed') { e.hidden = true; return; }
+    const x = (room.devices || {})[sel], c = (x && x.cam) || {}, gone = ui.isStale(x), st = (conn[sel] || {}).st;
+    const msg = gone ? `${C.esc((x && x.name) || 'Kamera')} terputus` : !c.ready ? 'Kamera belum menyala di HP' : st === 'failed' ? 'Gambar kamera gagal tersambung' : 'Menyambung ke kamera…';
+    const sub = gone ? 'HP itu tidak mengirim kabar. Buka lagi Prompter di HP itu, atau hapus dari ruangan.' : !c.ready ? 'Buka halaman Kamera di HP itu dan izinkan akses kamera.' : st === 'failed' ? 'Pastikan HP dan Mac memakai Wi-Fi yang sama, lalu coba lagi.' : '';
+    e.hidden = false;
+    e.innerHTML = `${icon(gone || st === 'failed' ? 'video-off' : 'video')}<span>${msg}</span>${sub ? `<small class="muted">${sub}</small>` : ''}${gone || st === 'failed' ? `<div class="vempty-act">${!gone ? '<button class="pillbtn" data-vretry>Coba lagi</button>' : ''}<button class="pillbtn" data-vrm>Hapus dari ruangan</button></div>` : ''}`;
+    const rb = e.querySelector('[data-vretry]'); if (rb) rb.onclick = () => watch(sel, true);
+    const xb = e.querySelector('[data-vrm]'); if (xb) xb.onclick = () => ui.removeDeviceFlow(sel);
   }
   function showSel() {
     const ids = camIds();
     if (!ids.includes(sel)) { sel = ids[0] || ''; setPref('sel', sel); }
     Object.entries(tiles).forEach(([id, t]) => t.classList.toggle('sel', id === sel));
-    $('#vempty').hidden = !!sel;
     const s = streams[sel];
+    paintEmpty();
     if (vv.srcObject !== (s || null)) vv.srcObject = s || null;
     const d = (room.devices || {})[sel];
     $('#vlabel').innerHTML = d ? `${d.cam && d.cam.rec ? '<b class="tag rec">REC</b>' : ''}<b>${C.esc(d.name || 'Kamera')}</b><span>${C.esc((d.cam && d.cam.fmt) || '')}${d.cam && d.cam.lens ? ' · ' + C.esc(d.cam.lens) : ''}</span>` : '';
@@ -288,13 +339,17 @@ export function renderStudio(room, ui) {
   const syncCams = () => {
     const d = room.devices || {};
     const ids = camIds();
-    Object.keys(tiles).forEach(id => { if (!ids.includes(id)) { viewer && viewer.stop(id); tiles[id].remove(); delete tiles[id]; delete streams[id]; } });
+    Object.keys(tiles).forEach(id => { if (!ids.includes(id)) { viewer && viewer.stop(id); tiles[id].remove(); delete tiles[id]; delete streams[id]; if (conn[id]) { clearTimeout(conn[id].dog); clearTimeout(conn[id].retry); delete conn[id]; } } });
     ids.forEach(id => {
       if (!tiles[id]) {
         const el = document.createElement('button');
         el.className = 'stile';
-        el.innerHTML = `<video playsinline muted autoplay></video><span class="st-name"></span><span class="st-rec">REC</span><span class="st-off">${icon('video-off')}</span><span class="st-re" title="Sambung ulang">${icon('rotate-cw')}</span>`;
-        el.onclick = e => { if (e.target.closest('.st-re')) { watch(id); return; } sel = id; setPref('sel', id); showSel(); };
+        el.innerHTML = `<video playsinline muted autoplay></video><span class="st-name"></span><span class="st-rec">REC</span><span class="st-state" hidden></span><span class="st-re" title="Sambung ulang" role="button" aria-label="Sambung ulang">${icon('rotate-cw')}</span><span class="st-x" title="Hapus dari ruangan" role="button" aria-label="Hapus dari ruangan">${icon('x')}</span>`;
+        el.onclick = e => {
+          if (e.target.closest('.st-x')) { ui.removeDeviceFlow(id); return; }
+          if (e.target.closest('.st-re') || e.target.closest('.st-retry')) { watch(id, true); return; }
+          sel = id; setPref('sel', id); showSel();
+        };
         strip.appendChild(el);
         tiles[id] = el;
         setTimeout(() => watch(id), 300);
@@ -305,6 +360,12 @@ export function renderStudio(room, ui) {
       t.classList.toggle('rec', !!c.rec);
       t.classList.toggle('disarmed', c.armed === false);
       t.classList.toggle('dead', !c.ready);
+      // Kamera baru menyala atau kembali online tanpa gambar: sambungkan lagi.
+      const cs = conn[id] || {};
+      const back = (cs.wasReady === false && c.ready) || (cs.wasGone && !ui.isStale(x));
+      cs.wasReady = !!c.ready; cs.wasGone = ui.isStale(x); conn[id] = cs;
+      if (back && !streams[id]) watch(id, true);
+      paintTile(id);
     });
     strip.hidden = ids.length < 2;
     showSel();

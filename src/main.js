@@ -164,7 +164,7 @@ function setRole(role) { room.role = role; room.setPresence({ role, name: room.n
 
 // Satu perangkat (yang id-nya terkecil) menjalankan aturan otomatis: berhenti di [JEDA] dan di akhir naskah.
 function startLeader(r) {
-  let prev = null, endAt = 0;
+  let prev = null, endAt = 0, sweep = 0;
   setInterval(() => {
     if (room !== r) return;
     const d = r.devices || {}, now = r.sync.now();
@@ -174,6 +174,11 @@ function startLeader(r) {
     const active = Object.keys(d).filter(id => d[id].role && d[id].role !== 'lobby' && live(id))
       .sort((a, b) => (RANK[d[a].role] ?? 9) - (RANK[d[b].role] ?? 9) || (a < b ? -1 : 1));
     if (!active.length || active[0] !== r.id) { prev = null; return; }
+    // Bersihkan perangkat yang sudah 2 menit tanpa kabar (HP mati, tab tertutup tanpa pamit).
+    if (now - sweep > 15000) {
+      sweep = now;
+      Object.keys(d).forEach(id => { if (id !== r.id && d[id].seen && now - d[id].seen > 120000) r.sync.removeDevice(id); });
+    }
     const s = r.st;
     if (!s.playing || C.countdownLeft(s, now) > 0) { prev = null; endAt = 0; return; }
     const p = r.pos(now);
@@ -233,7 +238,7 @@ function route() {
   if (role === 'prompter') return renderPrompter();
   if (role === 'remote') return renderRemote();
   if (role === 'camera') { setRole('camera'); return renderCamera(room, { app, onCleanup, recordToggle, mainAction, header, bindHeader, icon }); }
-  if (role === 'studio') { setRole('studio'); return renderStudio(room, { openRoomSheet, armCams, app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
+  if (role === 'studio') { setRole('studio'); return renderStudio(room, { openRoomSheet, removeDeviceFlow, isStale, armCams, app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
   if (role === 'pilih') return renderLobby();
   location.replace(`#${code}/${setup.role}`);
 }
@@ -347,7 +352,8 @@ function openRoomSheet() {
   document.body.appendChild(w);
   bindRoomInfo(w);
   const devs = w.querySelector('[data-devs]');
-  const upd = () => { devs.innerHTML = devicesHTML(); };
+  const upd = () => { devs.innerHTML = devicesHTML({ removable: true }); };
+  bindDevRemove(devs);
   upd();
   const off = room.sub('devices', upd);
   const close = () => { off(); w.remove(); document.removeEventListener('keydown', esc); };
@@ -450,16 +456,34 @@ function healthTags(c) {
   else if (h.mic) out.push(`<span class="tag ${h.ext ? 'ok' : ''}" title="${C.esc(h.mic)}">${icon('mic')}${h.ext ? 'Eksternal' : 'Bawaan'}</span>`);
   return out.join('');
 }
-function devicesHTML() {
+const STALE = 25000;
+const isStale = x => !!(x && x.seen && room && room.sync.now() - x.seen > STALE);
+function devicesHTML(opts = {}) {
   const d = room.devices || {};
   const ids = Object.keys(d).sort((a, b) => (d[a].name || '').localeCompare(d[b].name || ''));
   if (!ids.length) return '';
   return `<ul class="devs">${ids.map(id => {
     const x = d[id], [lab, ic] = ROLE[x.role] || ROLE.lobby;
-    const st = x.role === 'camera' && x.cam ? (x.cam.rec ? '<span class="tag rec">REC</span>' : x.cam.ready ? `<span class="tag">${C.esc(x.cam.fmt || '')}</span>` : '<span class="tag warn">Kamera mati</span>') : '';
+    const gone = id !== room.id && isStale(x);
+    const st = gone ? '<span class="tag warn">Terputus</span>' : x.role === 'camera' && x.cam ? (x.cam.rec ? '<span class="tag rec">REC</span>' : x.cam.ready ? `<span class="tag">${C.esc(x.cam.fmt || '')}</span>` : '<span class="tag warn">Kamera mati</span>') : '';
     const old = x.v && x.v !== VERSION ? '<span class="tag warn">Versi lama</span>' : '';
-    return `<li><span class="sq-ic sm r-${x.role || 'lobby'}">${icon(ic)}</span><span class="dn"><b>${C.esc(x.name || 'Perangkat')}${id === room.id ? ' <em>· ini</em>' : ''}</b><span class="dtags">${st}${old}${x.role === 'camera' ? healthTags(x.cam) : ''}</span></span><span class="dr">${lab}</span></li>`;
+    const rm = opts.removable && id !== room.id ? `<button class="ibtn sm devrm" data-rmdev="${C.esc(id)}" aria-label="Hapus ${C.esc(x.name || 'perangkat')} dari ruangan" title="Hapus dari ruangan">${icon('x')}</button>` : '';
+    return `<li class="${gone ? 'stale' : ''}"><span class="sq-ic sm r-${x.role || 'lobby'}">${icon(ic)}</span><span class="dn"><b>${C.esc(x.name || 'Perangkat')}${id === room.id ? ' <em>· ini</em>' : ''}</b><span class="dtags">${st}${old}${x.role === 'camera' && !gone ? healthTags(x.cam) : ''}</span></span><span class="dr">${lab}</span>${rm}</li>`;
   }).join('')}</ul>`;
+}
+// Hapus perangkat dari ruangan, dengan konfirmasi. Perangkat yang masih terbuka akan muncul lagi sendiri.
+function removeDeviceFlow(id) {
+  const x = (room.devices || {})[id];
+  if (!x || id === room.id) return;
+  if (x.role === 'camera' && x.cam && x.cam.rec) { toast('Kamera ini sedang merekam. Hentikan rekaman dulu.'); return; }
+  confirmSheet({
+    title: `Hapus ${x.name || 'perangkat'} dari ruangan?`,
+    body: 'Perangkat ini hilang dari daftar dan dari deretan kamera. Kalau HP-nya ternyata masih membuka Prompter, ia akan muncul lagi sendiri.',
+    yes: 'Hapus', danger: true, ic: 'trash-2'
+  }, () => { room.sync.removeDevice(id).then(() => toast(`${x.name || 'Perangkat'} dihapus dari ruangan.`)); });
+}
+function bindDevRemove(root) {
+  root.addEventListener('click', e => { const b = e.target.closest('[data-rmdev]'); if (b) removeDeviceFlow(b.dataset.rmdev); });
 }
 function cameras() { return Object.values(room.devices || {}).filter(x => x.role === 'camera'); }
 function cameraCount() { return cameras().length; }
@@ -910,7 +934,8 @@ function renderLobby() {
   bindRoomInfo(app);
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => goRole(b.dataset.role));
   const devs = app.querySelector('#devs');
-  const upd = () => { devs.innerHTML = devicesHTML(); };
+  const upd = () => { devs.innerHTML = devicesHTML({ removable: true }); };
+  bindDevRemove(devs);
   upd(); onCleanup(room.sub('devices', upd));
   const nm = app.querySelector('#name');
   nm.onchange = () => { const v = nm.value.trim().slice(0, 24); if (v) { localStorage.setItem('prompter:name', v); room.name = v; room.setPresence({ name: v }); } };
