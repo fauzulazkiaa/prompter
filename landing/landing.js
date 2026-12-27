@@ -8,39 +8,24 @@
   }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var fades = document.querySelectorAll('.fade');
+  var ruler = document.getElementById('ruler');
   if (!('IntersectionObserver' in window) || reduce) { fades.forEach(function (e) { e.classList.add('in'); }); }
   else {
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -6% 0px' });
     fades.forEach(function (e) { io.observe(e); });
+    if (ruler) {
+      var ro = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { ruler.classList.add('go'); ro.disconnect(); } }, { threshold: 1 });
+      ro.observe(ruler);
+    }
   }
-  // Satu take: langkah yang berada di tengah layar menentukan gambar.
-  var steps = document.querySelectorAll('.step'), shots = document.querySelectorAll('.shot'), cur = -1;
-  function pick() {
-    var mid = innerHeight / 2, best = 0, bd = 1e9;
-    steps.forEach(function (s, i) { var r = s.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid); if (d < bd) { bd = d; best = i; } });
-    if (best === cur) return; cur = best;
-    steps.forEach(function (s, i) { s.classList.toggle('on', i === best); });
-    shots.forEach(function (s, i) { s.classList.toggle('on', i === best); });
+  // Timecode di kepala halaman: menghitung sejak halaman dibuka (30 frame per detik).
+  var tc = document.getElementById('tc');
+  if (tc && !reduce) {
+    var t0 = performance.now(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    (function tick() {
+      var f = Math.floor((performance.now() - t0) / (1000 / 30)), s = Math.floor(f / 30);
+      tc.textContent = p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60) + ':' + p(f % 30);
+      requestAnimationFrame(tick);
+    })();
   }
-  // Di HP: gulir ke bawah menggeser langkah ke samping.
-  var story = document.querySelector('.story'), track = document.querySelector('.steps'), dots = document.querySelectorAll('.dots i');
-  var mq = window.matchMedia('(max-width: 820px)');
-  if (story) story.style.setProperty('--n', steps.length);
-  function slide() {
-    var r = story.getBoundingClientRect(), span = r.height - (innerHeight - 52);
-    var p = Math.min(1, Math.max(0, -r.top / Math.max(1, span)));
-    // Berhenti sebentar di tiap langkah: progres dibagi rata, lalu dihaluskan di sekitar tiap titik.
-    var f = p * (steps.length - 1), i = Math.floor(f), d = f - i;
-    var e = d < .25 ? 0 : d > .75 ? 1 : (d - .25) / .5; e = e * e * (3 - 2 * e);
-    var x = Math.min(steps.length - 1, i + e);
-    track.style.setProperty('--x', x.toFixed(4));
-    var on = Math.round(x);
-    steps.forEach(function (s, k) { s.classList.toggle('on', k === on); });
-    dots.forEach(function (s, k) { s.classList.toggle('on', k === on); });
-  }
-  function update() { if (mq.matches) slide(); else { track.style.removeProperty('--x'); cur = -1; pick(); } }
-  var t = false;
-  addEventListener('scroll', function () { if (!t) { t = true; requestAnimationFrame(function () { t = false; update(); }); } }, { passive: true });
-  addEventListener('resize', update);
-  update();
 })();

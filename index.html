@@ -4,129 +4,156 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prompter · Teleprompter di browser</title>
-<meta name="description" content="Teleprompter di browser untuk merekam video sendirian, dengan beberapa HP dan satu Mac yang tersambung lewat kode ruangan.">
-<meta name="theme-color" content="#000000">
-<meta property="og:title" content="Prompter">
-<meta property="og:description" content="Teleprompter di browser untuk merekam video sendirian, dengan beberapa HP dan satu Mac.">
-<meta property="og:image" content="https://fauzulazkiaa.github.io/prompter/landing/img/og.png">
+<meta name="description" content="Teleprompter di browser untuk merekam video sendirian. Satu Mac jadi ruang kendali, tiga HP jadi Kamera, Prompter, dan Remote.">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:title" content="Prompter · Teleprompter untuk merekam sendirian">
+<meta property="og:description" content="Satu Mac jadi ruang kendali, tiga HP jadi Kamera, Prompter, dan Remote. Berjalan di browser.">
+<meta property="og:image" content="https://fauzulazkiaa.github.io/prompter/landing/img/og.png?v=202612271700">
 <meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-<link rel="stylesheet" href="landing/landing.css?v=202612271545">
+<link rel="preload" href="landing/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="landing/landing.css?v=202612271700">
 </head>
 <body>
 <div class="roomlink" id="roomlink" hidden><span>Kamu membuka link ruangan <b id="roomcode"></b>.</span><a class="btn sm" id="roomgo" href="app/">Masuk ruangan</a></div>
+
 <nav class="lnav">
   <div class="lnav-in">
     <a class="lnav-t" href="#top">Prompter</a>
-    <div class="lnav-l"><a href="#sambung">Menyambung</a><a href="#take">Satu take</a><a href="#studio">Studio</a><a href="#aman">Kalau ada masalah</a><a href="#fitur">Fitur</a><a href="#batasan">Batasan</a></div>
+    <div class="lnav-l"><a href="#perangkat">Perangkat</a><a href="#sambung">Menyambung</a><a href="#take">Satu take</a><a href="#studio">Studio</a><a href="#masalah">Masalah</a><a href="#spek">Spesifikasi</a></div>
     <a class="btn sm" href="app/">Buka</a>
   </div>
 </nav>
 
-<header class="hero" id="top">
-  <p class="kicker fade"><span class="recdot"></span>Teleprompter di browser</p>
-  <h1 class="fade">Prompter</h1>
-  <p class="lede fade">Untuk merekam video sendirian. Satu Mac jadi ruang kendali, tiga HP jadi kamera, layar naskah, dan remote.</p>
-  <p class="sublede fade">Tidak perlu memasang aplikasi. Cukup buka di browser.</p>
-  <div class="cta fade"><a class="btn" href="app/">Buka aplikasi</a><a class="more" href="https://github.com/fauzulazkiaa/prompter">Kode di GitHub</a></div>
-  <figure class="rig fade">
-    <div class="laptop"><div class="screen"><img src="landing/img/studio.webp?v=202612271500" alt="Studio di Mac: naskah, monitor kamera, dan pengaturan kamera"></div><div class="base"></div></div>
-    <div class="phone p-remote"><img src="landing/img/remote.webp?v=202612271500" alt="Remote di HP Android"></div>
-    <div class="phone p-prompter"><img src="landing/img/prompter.webp?v=202612271500" alt="Layar naskah di iPhone 12 mini"></div>
-    <div class="phone p-kamera"><img src="landing/img/kamera.webp?v=202612271500" alt="Kamera di iPhone 16 Pro"></div>
+<header class="hero wrap" id="top">
+  <p class="slate fade"><span class="tally live"></span><b>REC</b><span class="mono" id="tc">00:00:00:00</span><span>· Teleprompter di browser</span></p>
+  <h1 class="fade">Teleprompter untuk merekam sendirian.</h1>
+  <p class="lede fade">Satu Mac jadi ruang kendali. Tiga HP jadi <b>Kamera</b>, <b>Prompter</b>, dan <b>Remote</b>. Semuanya berjalan di browser, tanpa memasang aplikasi.</p>
+  <div class="cta fade"><a class="btn" href="app/">Buka aplikasi</a><a class="ul" href="https://github.com/fauzulazkiaa/prompter">Kode di GitHub</a></div>
+  <figure class="vf fade" style="margin-left:0;margin-right:0">
+    <figcaption class="cap"><span>Studio · Mac</span></figcaption>
+    <img src="landing/img/studio.webp?v=202612271500" alt="Studio di Mac: naskah di kiri, gambar kamera di tengah, pengaturan kamera di kanan" width="2200" height="1375">
   </figure>
-  <ul class="rig-cap fade"><li><b>Remote</b>HP Android</li><li><b>Naskah</b>iPhone 12 mini</li><li><b>Studio</b>MacBook</li><li><b>Kamera</b>iPhone 16 Pro</li></ul>
 </header>
 
-<section class="sec" id="sambung">
-  <h2 class="fade">Tersambung dalam tiga langkah</h2>
-  <p class="body fade">Setiap ruangan punya kode lima huruf dan kunci rahasia yang tidak tampil di layar. Orang yang hanya tahu kodenya tidak bisa masuk tanpa izin dari perangkat di ruangan.</p>
-  <ol class="join3">
-    <li class="fade"><div class="jimg"><div class="laptop sm"><div class="screen"><img src="landing/img/sambung-1-mac.webp?v=202612271500" alt="Layar awal Studio di Mac" loading="lazy"></div><div class="base"></div></div></div><span class="num">1</span><h3>Buat ruangan di Mac</h3><p>Mac langsung membuka Studio. Kode ruangan tampil di kiri atas.</p></li>
-    <li class="fade"><div class="jimg"><div class="phone sm"><img src="landing/img/sambung-2-hp.webp?v=202612271500" alt="HP meminta izin masuk dan menampilkan enam angka" loading="lazy"></div></div><span class="num">2</span><h3>Ketik kode di HP</h3><p>Pilih peran, ketik kodenya. HP menampilkan enam angka.</p></li>
-    <li class="fade"><div class="jimg"><div class="card-shot"><img src="landing/img/sambung-3-izin.webp?v=202612271500" alt="Permintaan masuk di Studio dengan enam angka yang sama" loading="lazy"></div></div><span class="num">3</span><h3>Izinkan di Mac</h3><p>Kalau enam angka di Mac sama dengan di HP, klik Izinkan.</p></li>
-  </ol>
-</section>
+<!-- Tempat video demo asli. Isi dengan rekaman Zul sendiri, lalu hapus atribut hidden.
+<section class="sec wrap" id="demo" hidden>
+  <div class="head"><p class="slate">00 · Demo</p><div><h2></h2></div></div>
+  <figure class="vf body"><video controls playsinline preload="metadata" poster="" src=""></video></figure>
+</section> -->
 
-<section class="sec" id="take">
-  <h2 class="fade">Satu take, dari awal sampai akhir</h2>
-  <div class="story">
-    <div class="mview"><ol class="steps"><li class="step" data-i="0"><span class="num">1</span><h3>Rekam semua kamera</h3><p>Tekan rekam di Studio atau Remote. Semua HP Kamera yang menyala mulai merekam bersamaan, dan layar naskah menghitung mundur.</p><div class="step-img"><div class="phone"><img src="landing/img/take-1-hitung.webp" alt="Layar naskah saat hitung mundur" loading="lazy"></div></div></li><li class="step" data-i="1"><span class="num">2</span><h3>Jeda napas</h3><p>Setelah hitungan habis, teks masih diam tiga detik. Awal rekaman jadi hening dan mudah dipotong.</p><div class="step-img"><div class="phone"><img src="landing/img/take-2-napas.webp" alt="Layar naskah saat jeda napas" loading="lazy"></div></div></li><li class="step" data-i="2"><span class="num">3</span><h3>Teks berjalan</h3><p>Naskah bergerak dengan kecepatan yang kamu atur. Bingkai merah berarti kamera sedang merekam.</p><div class="step-img"><div class="phone"><img src="landing/img/take-3-rekam.webp" alt="Layar naskah saat merekam" loading="lazy"></div></div></li><li class="step" data-i="3"><span class="num">4</span><h3>Layar kamera gelap</h3><p>Selama merekam, layar HP Kamera menggelap supaya orang yang lewat tidak melihat isinya. Ketuk sekali untuk melihat gambar sebentar. Fitur ini bisa dimatikan dari Studio.</p><div class="step-img"><div class="phone"><img src="landing/img/take-4-gelap.webp" alt="Layar HP Kamera yang gelap saat merekam" loading="lazy"></div></div></li><li class="step" data-i="4"><span class="num">5</span><h3>Salah ucap</h3><p>Ketuk Salah di Remote, lalu ulangi kalimatnya tanpa berhenti. Detik kesalahannya tercatat di take.</p><div class="step-img"><div class="phone"><img src="landing/img/take-5-salah.webp" alt="Remote saat merekam, dengan tombol Salah" loading="lazy"></div></div></li><li class="step" data-i="5"><span class="num">6</span><h3>Selesai</h3><p>Tekan stop. Take dari HP terkirim ke Studio di Mac dan dirapikan supaya bisa langsung diputar di QuickTime.</p><div class="step-img"><div class="panel"><img src="landing/img/take-6-studio.webp" alt="Daftar take di Studio" loading="lazy"></div></div></li></ol><div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-    <div class="stage" aria-hidden="true"><div class="stage-in"><div class="shot on" data-i="0"><div class="phone"><img src="landing/img/take-1-hitung.webp" alt="Layar naskah saat hitung mundur" loading="lazy"></div></div><div class="shot" data-i="1"><div class="phone"><img src="landing/img/take-2-napas.webp" alt="Layar naskah saat jeda napas" loading="lazy"></div></div><div class="shot" data-i="2"><div class="phone"><img src="landing/img/take-3-rekam.webp" alt="Layar naskah saat merekam" loading="lazy"></div></div><div class="shot" data-i="3"><div class="phone"><img src="landing/img/take-4-gelap.webp" alt="Layar HP Kamera yang gelap saat merekam" loading="lazy"></div></div><div class="shot" data-i="4"><div class="phone"><img src="landing/img/take-5-salah.webp" alt="Remote saat merekam, dengan tombol Salah" loading="lazy"></div></div><div class="shot" data-i="5"><div class="panel"><img src="landing/img/take-6-studio.webp" alt="Daftar take di Studio" loading="lazy"></div></div></div></div>
+<section class="sec wrap" id="perangkat">
+  <div class="head fade"><p class="slate"><b>01</b> Perangkat</p><div><h2>Satu Mac dan tiga HP, masing-masing punya peran</h2><p>Setiap perangkat membuka alamat yang sama, lalu memilih perannya. Satu ruangan bisa diisi lebih dari satu HP Kamera.</p></div></div>
+  <div class="rig body">
+    <ul class="roles fade">
+      <li><h3>Studio <span>Mac</span></h3><p>Ruang kendali. Naskah, gambar dari kamera, dan daftar take ada di satu layar.</p></li>
+      <li><h3>Kamera <span>iPhone 16 Pro</span></h3><p>Merekam video dan suara, lalu mengirim take ke Studio.</p></li>
+      <li><h3>Prompter <span>iPhone 12 mini</span></h3><p>Layar naskah yang ditaruh dekat lensa. Teksnya berjalan dengan kecepatan yang kamu atur.</p></li>
+      <li><h3>Remote <span>HP Android</span></h3><p>Tombol rekam, kecepatan teks, dan Salah untuk menandai salah ucap.</p></li>
+    </ul>
+    <div class="phones fade">
+      <figure class="vf" style="margin:0"><figcaption class="cap"><span>Kamera</span></figcaption><img src="landing/img/kamera.webp?v=202612271500" alt="HP Kamera menampilkan gambar uji color bar" loading="lazy" width="804" height="1748"></figure>
+      <figure class="vf" style="margin:0"><figcaption class="cap"><span>Prompter</span></figcaption><img src="landing/img/prompter.webp?v=202612271700" alt="HP Prompter menampilkan naskah" loading="lazy" width="750" height="1624"></figure>
+      <figure class="vf" style="margin:0"><figcaption class="cap"><span>Remote</span></figcaption><img src="landing/img/remote.webp?v=202612271500" alt="Remote dengan tombol rekam bulat" loading="lazy" width="824" height="1830"></figure>
+    </div>
   </div>
 </section>
 
-<section class="sec" id="studio">
-  <h2 class="fade">Studio di Mac</h2>
-  <p class="body fade">Naskah, gambar kamera, dan daftar take di satu layar. Di Mac, aplikasinya langsung membuka Studio.</p>
-  <figure class="annot fade">
-    <div class="laptop big"><div class="screen"><img src="landing/img/studio-rec.webp?v=202612271500" alt="Studio saat merekam" loading="lazy"></div><div class="base"></div></div>
-    <span class="pin" style="left:45%;top:11%">1</span><span class="pin" style="left:10%;top:74%">2</span><span class="pin" style="left:48%;top:44%">3</span><span class="pin" style="left:87%;top:34.5%">4</span>
+<section class="sec wrap" id="sambung">
+  <div class="head fade"><p class="slate"><b>02</b> Menyambung</p><div><h2>Tersambung dalam tiga langkah</h2><p>Setiap ruangan punya kode lima huruf dan kunci rahasia yang tidak tampil di layar. Orang yang hanya tahu kodenya tidak bisa masuk tanpa izin dari perangkat di ruangan.</p></div></div>
+  <ol class="join body">
+    <li class="fade"><figure class="vf" style="margin:0"><img src="landing/img/sambung-1-mac.webp?v=202612271500" alt="Layar awal Studio di Mac dengan tombol Ruangan baru" loading="lazy" width="2200" height="1375"></figure><div class="txt"><span class="num">LANGKAH 1</span><h3>Buat ruangan di Mac</h3><p>Mac langsung membuka Studio. Kode ruangan tampil di kiri atas.</p></div></li>
+    <li class="fade"><figure class="vf" style="margin:0"><img src="landing/img/sambung-2-hp.webp?v=202612271500" alt="HP meminta izin masuk dan menampilkan enam angka" loading="lazy" width="780" height="1688"></figure><div class="txt"><span class="num">LANGKAH 2</span><h3>Ketik kode di HP</h3><p>Pilih peran, ketik kodenya. HP menampilkan enam angka.</p></div></li>
+    <li class="fade"><figure class="vf" style="margin:0"><img src="landing/img/sambung-3-izin.webp?v=202612271500" alt="Permintaan masuk di Studio dengan enam angka yang sama" loading="lazy" width="960" height="720"></figure><div class="txt"><span class="num">LANGKAH 3</span><h3>Izinkan di Mac</h3><p>Kalau enam angka di Mac sama dengan di HP, klik Izinkan.</p></div></li>
+  </ol>
+</section>
+
+<section class="sec wrap" id="take">
+  <div class="head fade"><p class="slate"><b>03</b> Satu take</p><div><h2>Dari tombol rekam sampai berkas di Mac</h2></div></div>
+  <div class="body fade">
+    <div class="ruler" id="ruler"><i></i></div>
+    <ol class="take">
+      <li><div class="shot"><img src="landing/img/take-1-hitung.webp" alt="Prompter menghitung mundur" loading="lazy"></div><span class="num">01</span><h3>Rekam semua kamera</h3><p>Tekan rekam di Studio atau Remote. Semua HP Kamera mulai bersamaan, dan Prompter menghitung mundur.</p></li>
+      <li><div class="shot"><img src="landing/img/take-2-napas.webp" alt="Prompter menahan teks sebentar" loading="lazy"></div><span class="num">02</span><h3>Jeda napas</h3><p>Setelah hitungan habis, teks diam tiga detik dulu. Awal rekaman jadi mudah dipotong.</p></li>
+      <li><div class="shot"><img src="landing/img/take-3-rekam.webp" alt="Teks berjalan dengan bingkai merah" loading="lazy"></div><span class="num">03</span><h3>Teks berjalan</h3><p>Naskah bergerak dengan kecepatan yang kamu atur. Bingkai merah berarti kamera merekam.</p></li>
+      <li><div class="shot"><img src="landing/img/take-4-gelap.webp" alt="Layar HP Kamera gelap saat merekam" loading="lazy"></div><span class="num">04</span><h3>Layar Kamera gelap</h3><p>Layar HP Kamera menggelap selama merekam. Ketuk untuk melihat gambar sebentar. Bisa dimatikan di Studio.</p></li>
+      <li><div class="shot"><img src="landing/img/take-5-salah.webp" alt="Remote dengan tombol Salah" loading="lazy"></div><span class="num">05</span><h3>Salah ucap</h3><p>Ketuk Salah di Remote, lalu ulangi kalimatnya. Detiknya tercatat di take.</p></li>
+      <li><div class="shot panel"><img src="landing/img/take-6-studio.webp" alt="Daftar take di Studio" loading="lazy"></div><span class="num">06</span><h3>Selesai</h3><p>Tekan stop. HP melengkapi berkasnya supaya bisa dibuka di Foto dan QuickTime, lalu mengirimnya ke Studio.</p></li>
+    </ol>
+    <p class="swipe num">GESER UNTUK LANGKAH BERIKUTNYA</p>
+  </div>
+</section>
+
+<section class="sec wrap" id="studio">
+  <div class="head fade"><p class="slate"><b>04</b> Studio</p><div><h2>Studio di Mac</h2><p>Di Mac, aplikasinya langsung membuka Studio. Naskah, gambar kamera, dan daftar take ada di satu layar.</p></div></div>
+  <figure class="annot body fade">
+    <div class="vf"><span class="cap"><span>Studio · Mac</span><span class="r">● REC</span></span><img src="landing/img/studio-rec.webp?v=202612271500" alt="Studio saat merekam" loading="lazy" width="2200" height="1375"></div>
+    <span class="pin" style="--x:45%;--y:11%">1</span><span class="pin" style="--x:10%;--y:74%">2</span><span class="pin" style="--x:48%;--y:44%">3</span><span class="pin" style="--x:87%;--y:34.5%;--mx:89%;--my:82%">4</span>
   </figure>
   <ol class="legend fade">
-    <li><b>Tombol rekam</b>Satu tombol untuk merekam dan menjalankan teks. Di sebelahnya ada sisa waktu dan status take.</li>
-    <li><b>Naskah dan adegan</b>Tulis atau impor naskah. Pilih satu adegan untuk merekam ulang bagian itu saja.</li>
-    <li><b>Monitor</b>LUT .cube, false color, zebra, focus peaking, histogram, dan waveform. Klik gambar untuk mengatur fokus.</li>
-    <li><b>Kamera dan take</b>Resolusi 720p sampai 4K, 24, 30, atau 60 fps, kamera depan atau belakang. Tab Take terbuka sendiri setelah rekaman selesai.</li>
+    <li><span class="num">01</span><b>Tombol rekam</b>Satu tombol untuk merekam dan menjalankan teks. Di sebelahnya ada sisa waktu dan status take.</li>
+    <li><span class="num">02</span><b>Naskah dan adegan</b>Tulis atau impor naskah. Pilih satu adegan untuk merekam ulang bagian itu saja.</li>
+    <li><span class="num">03</span><b>Monitor</b>LUT .cube, false color, zebra, focus peaking, histogram, dan waveform. Klik gambar untuk mengatur fokus.</li>
+    <li><span class="num">04</span><b>Kamera dan take</b>Resolusi 720p sampai 4K, 24, 30, atau 60 fps, kamera depan atau belakang. Tab Take terbuka sendiri setelah rekaman selesai.</li>
   </ol>
   <p class="note fade">Gambar kamera di halaman ini memakai sinyal uji color bar, bukan rekaman.</p>
 </section>
 
-<section class="sec" id="aman">
-  <h2 class="fade">Kalau ada masalah</h2>
-  <p class="body fade">Saat merekam sendirian, tidak ada kru yang mengawasi. Ini yang dilakukan Prompter kalau terjadi gangguan.</p>
-  <dl class="safe fade">
-    <div><dt>Halaman Kamera tertutup di tengah take</dt><dd>Rekaman disimpan ke HP tiap detik. Saat halaman Kamera dibuka lagi, take itu dipulihkan.</dd></div>
-    <div><dt>Kamera berhenti merekam</dt><dd>Studio memberi tanda merah dan Remote memberi pesan, lengkap dengan nama HP yang berhenti.</dd></div>
-    <div><dt>Layar HP mati sendiri</dt><dd>Layar naskah dan Kamera dijaga tetap menyala. Kalau browser menolak, muncul peringatan untuk mematikan Kunci Otomatis.</dd></div>
-    <div><dt>Gambar kamera tidak masuk ke Studio</dt><dd>Studio menyambung ulang sendiri, lalu menampilkan tombol Coba lagi. HP yang sudah mati bisa dihapus dari ruangan.</dd></div>
-    <div><dt>Koneksi putus saat menekan rekam</dt><dd>Perintah tidak dikirim, dan kamu diberi tahu. Jadi rekaman tidak tiba-tiba mulai atau berhenti belakangan.</dd></div>
-    <div><dt>HP diputar saat merekam</dt><dd>Muncul peringatan supaya arah video tidak berubah di tengah file.</dd></div>
-  </dl>
+<section class="sec wrap" id="masalah">
+  <div class="head fade"><p class="slate"><b>05</b> Kalau ada masalah</p><div><h2>Tidak ada kru yang mengawasi, jadi aplikasinya yang berjaga</h2><p>Ini yang dilakukan Prompter kalau terjadi gangguan saat merekam.</p></div></div>
+  <table class="tbl events body fade">
+    <thead><tr><th class="n">No</th><th>Kejadian</th><th>Yang dilakukan Prompter</th></tr></thead>
+    <tbody>
+      <tr><td class="n">01</td><td class="k">Halaman Kamera tertutup di tengah take</td><td class="v">Rekaman disimpan ke HP tiap detik. Saat halaman Kamera dibuka lagi, take itu dipulihkan.</td></tr>
+      <tr><td class="n">02</td><td class="k">Kamera berhenti merekam</td><td class="v">Studio memberi tanda merah dan Remote memberi pesan, lengkap dengan nama HP yang berhenti.</td></tr>
+      <tr><td class="n">03</td><td class="k">Layar HP mati sendiri</td><td class="v">Layar Prompter dan Kamera dijaga tetap menyala. Kalau browser menolak, muncul peringatan untuk mematikan Kunci Otomatis.</td></tr>
+      <tr><td class="n">04</td><td class="k">Gambar kamera tidak masuk ke Studio</td><td class="v">Studio menyambung ulang sendiri, lalu menampilkan tombol Coba lagi. HP yang sudah mati bisa dihapus dari ruangan.</td></tr>
+      <tr><td class="n">05</td><td class="k">Koneksi putus saat menekan rekam</td><td class="v">Perintah tidak dikirim, dan kamu diberi tahu. Rekaman tidak tiba-tiba mulai atau berhenti belakangan.</td></tr>
+      <tr><td class="n">06</td><td class="k">HP diputar saat merekam</td><td class="v">Muncul peringatan supaya arah video tidak berubah di tengah berkas.</td></tr>
+    </tbody>
+  </table>
 </section>
 
-<section class="sec" id="fitur">
-  <h2 class="fade">Yang bisa diatur</h2>
-  <div class="fgroups fade">
-    <div class="fg"><h3>Naskah</h3><dl>
-      <div><dt>Kecepatan</dt><dd>60 sampai 260 kata per menit, bisa diubah saat teks berjalan.</dd></div>
-      <div><dt>Penulisan</dt><dd><code># Judul</code> membagi adegan, <code>// catatan</code> tidak ikut terbaca, <code>[JEDA]</code> menghentikan teks.</dd></div>
-      <div><dt>Statistik</dt><dd>Jumlah kata, perkiraan durasi, dan kalimat yang lebih dari 22 kata.</dd></div>
-      <div><dt>Tampilan</dt><dd>Ukuran huruf, jarak baris, margin, cermin, dan balik vertikal untuk kaca teleprompter.</dd></div>
-    </dl></div>
-    <div class="fg"><h3>Kamera</h3><dl>
-      <div><dt>Zoom</dt><dd>Tombol lensa mengikuti kamera yang tersedia di HP.</dd></div>
-      <div><dt>Suara</dt><dd>Direkam tanpa peredam bising bawaan browser. Ada Tes mic untuk mengecek mic eksternal.</dd></div>
-      <div><dt>Gambar di layar naskah</dt><dd>Jendela kecil berisi gambar kamera, bisa dipindah, dan meredup saat merekam.</dd></div>
-      <div><dt>Simpan di HP</dt><dd>Simpan ke Foto atau unduh berkasnya langsung dari galeri take.</dd></div>
-    </dl></div>
-    <div class="fg"><h3>Rekaman</h3><dl>
-      <div><dt>Hitung mundur dan jeda napas</dt><dd>Hitung mundur 0, 3, 5, atau 10 detik. Jeda napas 0, 2, 3, atau 5 detik.</dd></div>
-      <div><dt>Akhir naskah</dt><dd>Kamera tetap merekam 2, 4, atau 6 detik setelah baris terakhir.</dd></div>
-      <div><dt>Take</dt><dd>Tandai bagus atau salah ucap, beri catatan, ekspor ke CSV.</dd></div>
-      <div><dt>Simpan otomatis</dt><dd>Take masuk ke folder pilihan di Mac. Tersedia di Chrome dan Edge.</dd></div>
-    </dl></div>
-  </div>
+<section class="sec wrap" id="spek">
+  <div class="head fade"><p class="slate"><b>06</b> Spesifikasi</p><div><h2>Yang bisa diatur</h2></div></div>
+  <table class="tbl spec body fade">
+    <tbody>
+      <tr class="first"><td class="g">Naskah</td><td class="k">Kecepatan</td><td class="v">60 sampai 260 kata per menit, bisa diubah saat teks berjalan.</td></tr>
+      <tr><td class="g"></td><td class="k">Penulisan</td><td class="v"><code># Judul</code> membagi adegan, <code>// catatan</code> tidak ikut terbaca, <code>[JEDA]</code> menghentikan teks.</td></tr>
+      <tr><td class="g"></td><td class="k">Statistik</td><td class="v">Jumlah kata, perkiraan durasi, dan kalimat yang lebih dari 22 kata.</td></tr>
+      <tr><td class="g"></td><td class="k">Tampilan</td><td class="v">Ukuran huruf, jarak baris, margin, cermin, dan balik vertikal untuk kaca teleprompter.</td></tr>
+      <tr class="first"><td class="g">Kamera</td><td class="k">Zoom</td><td class="v">Tombol lensa mengikuti kamera yang tersedia di HP.</td></tr>
+      <tr><td class="g"></td><td class="k">Suara</td><td class="v">Direkam tanpa peredam bising bawaan browser. Ada Tes mic untuk mengecek mic eksternal.</td></tr>
+      <tr><td class="g"></td><td class="k">Gambar kamera di Prompter</td><td class="v">Jendela kecil berisi gambar kamera, bisa dipindah, dan meredup saat merekam.</td></tr>
+      <tr><td class="g"></td><td class="k">Simpan di HP</td><td class="v">Simpan ke Foto atau unduh berkasnya langsung dari galeri take.</td></tr>
+      <tr class="first"><td class="g">Rekaman</td><td class="k">Hitung mundur</td><td class="v">0, 3, 5, atau 10 detik.</td></tr>
+      <tr><td class="g"></td><td class="k">Jeda napas</td><td class="v">0, 2, 3, atau 5 detik.</td></tr>
+      <tr><td class="g"></td><td class="k">Akhir naskah</td><td class="v">Kamera tetap merekam 2, 4, atau 6 detik setelah baris terakhir.</td></tr>
+      <tr><td class="g"></td><td class="k">Take</td><td class="v">Tandai bagus atau salah ucap, beri catatan, ekspor ke CSV.</td></tr>
+      <tr><td class="g"></td><td class="k">Simpan otomatis</td><td class="v">Take masuk ke folder pilihan di Mac. Tersedia di Chrome dan Edge.</td></tr>
+    </tbody>
+  </table>
 </section>
 
-<section class="sec" id="batasan">
-  <h2 class="fade">Batasan</h2>
-  <ul class="limits fade">
+<section class="sec wrap" id="batasan">
+  <div class="head fade"><p class="slate"><b>07</b> Batasan</p><div><h2>Yang perlu kamu tahu dulu</h2></div></div>
+  <ol class="limits body fade">
     <li>Semua perangkat perlu internet supaya bisa saling sinkron. Gambar kamera ke Studio paling lancar kalau HP dan Mac memakai Wi-Fi yang sama.</li>
     <li>Browser di iPhone tidak membuka ISO, shutter, white balance manual, dan persen baterai.</li>
     <li>Take disimpan di HP dan Mac sendiri, tidak diunggah ke server. Naskah disimpan di database ruangan sampai ruangan ditutup.</li>
     <li>QR dan tautan Bagikan berisi kunci ruangan dan langsung masuk tanpa izin. Jangan sampai terekam kamera.</li>
     <li>Belum diuji di semua model HP.</li>
-  </ul>
+  </ol>
 </section>
 
-<section class="end">
+<section class="end wrap">
   <p class="fade">Buka di Mac untuk membuat ruangan, lalu sambungkan HP dengan kodenya.</p>
-  <a class="btn lg fade" href="app/">Buka aplikasi</a>
+  <a class="btn fade" href="app/">Buka aplikasi</a>
 </section>
 
-<footer class="foot"><div class="foot-in"><span>Dibuat oleh <a href="../">Fauzul Azkia</a></span><span><a href="https://github.com/fauzulazkiaa/prompter">GitHub</a> · Ikon aplikasi dari <a href="https://lucide.dev">Lucide</a></span></div></footer>
-<script src="landing/landing.js?v=202612271500"></script>
+<footer class="foot"><div class="foot-in"><span>Dibuat oleh <a href="../">Fauzul Azkia</a></span><span><a href="https://github.com/fauzulazkiaa/prompter">GitHub</a> · Huruf Archivo dan IBM Plex Mono · Ikon aplikasi dari <a href="https://lucide.dev">Lucide</a></span></div></footer>
+<script src="landing/landing.js?v=202612271700"></script>
 </body>
 </html>
