@@ -15,7 +15,7 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
   const el = document.createElement('div');
   el.className = 'pip';
   el.innerHTML = `
-    <video muted playsinline autoplay></video>
+    <div class="pipmir"><video muted playsinline autoplay></video></div>
     <div class="pip-wait">${icon('video')}<span>Menyambung…</span></div>
     <button class="pip-name" data-p="cam" aria-label="Ganti kamera"></button>
     <div class="pip-bar">

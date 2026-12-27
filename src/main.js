@@ -233,7 +233,7 @@ function route() {
   if (role === 'prompter') return renderPrompter();
   if (role === 'remote') return renderRemote();
   if (role === 'camera') { setRole('camera'); return renderCamera(room, { app, onCleanup, recordToggle, mainAction, header, bindHeader, icon }); }
-  if (role === 'studio') { setRole('studio'); return renderStudio(room, { armCams, app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
+  if (role === 'studio') { setRole('studio'); return renderStudio(room, { openRoomSheet, armCams, app, onCleanup, openEditor, bindControls, controlsHTML, devicesHTML, header, bindHeader, keyboard, goRole, cameraStatusHTML, icon, mountText, recordToggle, precheck, healthTags, toast, pickScene, markGood, doAct }); }
   if (role === 'pilih') return renderLobby();
   location.replace(`#${code}/${setup.role}`);
 }
@@ -251,7 +251,120 @@ const roleName = (r, count) => r === 'prompter' && count === 2 ? 'Prompter Pro' 
 const roleSub = (r, count) => r === 'prompter' && count === 2 ? ROLE_PRO.prompter : ROLE_SUB[r];
 const squircle = (r, cls = '') => `<span class="sq-ic r-${r} ${cls}">${icon(ROLE[r][1])}</span>`;
 const devIll = roles => `<div class="ill">${roles.map((r, i) => `<span class="dev ${r === 'studio' ? 'mac' : 'phone'} r-${r}" style="--i:${i}"><i>${icon(ROLE[r][1])}</i></span>`).join('')}</div>`;
+// Layar awal di Mac: langsung Studio, dua kolom.
+function renderStartDesk(joinCode) {
+  let setup = getSetup();
+  if (!setup || !['studio', 'prompter'].includes(setup.role)) { setup = { count: 3, role: 'studio' }; setSetup(setup); }
+  const role = setup.role;
+  const last = localStorage.getItem(K('lastRoom'));
+  const other = role === 'studio' ? 'prompter' : 'studio';
+  document.body.className = 'is-start is-desk';
+  app.innerHTML = `<main class="dstart">
+    <section class="dstart-l">
+      <div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div>
+      <div class="hero-d">${squircle(role, 'lg')}<div><h1>${role === 'studio' ? 'Studio' : 'Prompter di Mac'}</h1><p class="muted">${role === 'studio' ? 'Ruang kendali di Mac. HP jadi kamera, layar teks, dan remote.' : 'Mac ini menampilkan teks untuk dibaca.'}</p></div></div>
+      ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} Masuk ${C.esc(C.ridCode(joinCode))}</button>` : `
+      <div class="list">
+        ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>Ruangan terakhir</span></span>${icon('chevron-right')}</button>` : ''}
+        <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>Ruangan baru</b><span>Buat kode baru</span></span>${icon('chevron-right')}</button>
+      </div>
+      <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
+      ${CFG ? '' : '<div class="banner bad">Sinkron belum aktif</div>'}
+      <button class="linkbtn" id="other">${icon(ROLE[other][1])}Pakai Mac ini sebagai ${other === 'studio' ? 'Studio' : 'Prompter'}</button>
+    </section>
+    <section class="dstart-r">
+      <h2>Cara menyambungkan HP</h2>
+      <ol class="dsteps">
+        <li><b>Buat ruangan di Mac</b><span>Kodenya tampil di kiri atas Studio.</span></li>
+        <li><b>Buka Prompter di tiap HP</b><span>Pilih jumlah perangkat, lalu peran Kamera, Prompter, atau Remote.</span></li>
+        <li><b>Ketik kode di HP</b><span>Mac menampilkan permintaan masuk. Ketuk Izinkan kalau 6 angkanya sama dengan di HP. Bisa juga pindai QR dari jendela Ruangan di Studio.</span></li>
+      </ol>
+      <div class="dill">${devIll(['camera', 'prompter', 'remote'])}</div>
+    </section>
+    <p class="ver"><a href="../">Tentang Prompter</a> · ${C.esc(VERSION)}</p>
+  </main>`;
+  const enter = c => { location.hash = `${c}/${role}`; if (location.hash.slice(1).toUpperCase() === `${c}/${role}`.toUpperCase()) route(); };
+  const g = app.querySelector('#go'); if (g) g.onclick = () => enter(joinCode);
+  const l = app.querySelector('#last'); if (l) l.onclick = () => enter(last);
+  const cr = app.querySelector('#create'); if (cr) cr.onclick = () => enter(`${C.newCode()}-${C.newKey()}`);
+  const j = app.querySelector('#join');
+  if (j) j.onsubmit = e => {
+    e.preventDefault();
+    const c = app.querySelector('#code').value.trim().toUpperCase();
+    if (C.validCode(c)) enter(c); else app.querySelector('#code').classList.add('bad');
+  };
+  app.querySelector('#other').onclick = () => { setSetup({ count: 3, role: other }); renderStartDesk(joinCode); };
+}
+
+// Jendela Ruangan: kode, QR, perangkat tersambung, dan aksi ruangan.
+function roomInfoHTML() {
+  return `<section class="codebox">
+      <div class="codeinfo"><span class="eyebrow">Ruangan</span><div class="code">${C.esc(room.code)}</div><button class="pillbtn" data-share>${icon('share')}<span>Bagikan</span></button></div>
+      <button class="qr hidden" data-qr aria-label="Tampilkan kode QR"><span class="qr-cover">${icon('qr-code')}<span>Ketuk untuk lihat</span></span></button>
+    </section>
+    <p class="muted small codehint">HP lain cukup ketik kode ${C.esc(room.code)}, lalu kamu izinkan dari perangkat ini. QR dan tautan Bagikan langsung masuk tanpa izin, jadi jangan sampai terekam kamera.</p>`;
+}
+function bindRoomInfo(root) {
+  const url = `${location.origin}${location.pathname}#${room.rid}`;
+  const qrb = root.querySelector('[data-qr]');
+  try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); qrb.insertAdjacentHTML('afterbegin', qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })); } catch {}
+  qrb.onclick = () => { qrb.classList.toggle('hidden'); qrb.setAttribute('aria-label', qrb.classList.contains('hidden') ? 'Tampilkan kode QR' : 'Sembunyikan kode QR'); };
+  root.querySelector('[data-share]').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Prompter', url }); else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); } } catch {} };
+}
+function closeRoomFlow() {
+  const s = room.st;
+  if (s.rec && s.rec.on) { toast('Hentikan rekaman dulu sebelum menutup ruangan.'); return; }
+  confirmSheet({
+    title: `Tutup ruangan ${room.code}?`,
+    body: 'Semua perangkat keluar. Naskah, pustaka naskah, daftar take, dan data sambungan di ruangan ini dihapus. Take yang sudah ada di HP dan Mac tetap aman.',
+    yes: 'Tutup ruangan', danger: true
+  }, async () => {
+    try { await room.sync.destroy(); } catch { toast('Ruangan belum bisa ditutup. Cek koneksi lalu coba lagi.'); return; }
+    localStorage.removeItem(K('lastRoom'));
+    if (room) { room.close(); room = null; }
+    location.hash = '';
+    toast('Ruangan ditutup.');
+  });
+}
+function openRoomSheet() {
+  const w = document.createElement('div');
+  w.className = 'modal';
+  w.innerHTML = `<div class="sheet roomsheet" role="dialog" aria-label="Ruangan">
+    <div class="sheet-h"><span></span><b>Ruangan</b><button class="ibtn" data-x aria-label="Tutup">${icon('x')}</button></div>
+    <div class="rs-cols">
+      <div class="rs-a">${roomInfoHTML()}</div>
+      <div class="rs-b">
+        <h2 class="sec">Tersambung</h2>
+        <section class="card"><div data-devs></div>
+          <label class="rename">${icon('pencil')}<input data-name maxlength="24" value="${C.esc(room.name)}" aria-label="Nama perangkat"></label></section>
+        <div class="list actions">
+          <button class="row" data-prompter><span class="sq-ic sm r-prompter">${icon('scroll-text')}</span><span class="row-t"><b>Pakai Mac ini sebagai Prompter</b></span>${icon('chevron-right')}</button>
+          <button class="row" data-leave><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
+          <button class="row" data-closeroom><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>Tutup ruangan</b><span>Hapus naskah dan data ruangan untuk semua perangkat</span></span>${icon('chevron-right')}</button>
+        </div>
+      </div>
+    </div></div>`;
+  document.body.appendChild(w);
+  bindRoomInfo(w);
+  const devs = w.querySelector('[data-devs]');
+  const upd = () => { devs.innerHTML = devicesHTML(); };
+  upd();
+  const off = room.sub('devices', upd);
+  const close = () => { off(); w.remove(); document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  onCleanup(close);
+  w.querySelector('[data-x]').onclick = close;
+  w.addEventListener('click', e => { if (e.target === w) close(); });
+  const nm = w.querySelector('[data-name]');
+  nm.onchange = () => { const v = nm.value.trim().slice(0, 24); if (v) { localStorage.setItem('prompter:name', v); room.name = v; room.setPresence({ name: v }); } };
+  w.querySelector('[data-prompter]').onclick = () => { close(); goRole('prompter'); };
+  w.querySelector('[data-leave]').onclick = () => { close(); localStorage.removeItem(K('lastRoom')); location.hash = ''; };
+  w.querySelector('[data-closeroom]').onclick = () => { close(); closeRoomFlow(); };
+}
+
 function renderStart(joinCode) {
+  if (isDesktop()) return renderStartDesk(joinCode);
   const setup = getSetup();
   const desk = isDesktop();
   const last = localStorage.getItem(K('lastRoom'));
@@ -776,29 +889,25 @@ function renderLobby() {
   const desk = isDesktop();
   const roles = desk ? ['studio', 'prompter'] : (setup.count === 2 ? ['prompter', 'camera'] : ['prompter', 'camera', 'remote']);
   app.innerHTML = `${header()}
-  <main class="lobby">
-    <section class="codebox">
-      <div class="codeinfo"><span class="eyebrow">Ruangan</span><div class="code">${C.esc(room.code)}</div><button class="pillbtn" id="share">${icon('share')}<span>Bagikan</span></button></div>
-      <button class="qr hidden" id="qr" aria-label="Tampilkan kode QR"><span class="qr-cover">${icon('qr-code')}<span>Ketuk untuk lihat QR</span></span></button>
-    </section>
-    <p class="muted small codehint">HP lain cukup ketik kode ${C.esc(room.code)}, lalu kamu izinkan dari perangkat ini. QR dan tautan Bagikan langsung masuk tanpa izin, jadi jangan sampai terekam kamera.</p>
+  <main class="lobby${desk ? ' desk' : ''}">
+    <div class="lobby-a">
+    ${roomInfoHTML()}
     <h2 class="sec">Perangkat ini sebagai</h2>
     <div class="list">${roles.map(r => `<button class="row ${setup.role === r ? 'on' : ''}" data-role="${r}">${squircle(r)}<span class="row-t"><b>${roleName(r, desk ? 3 : setup.count)}</b><span>${roleSub(r, desk ? 3 : setup.count)}</span></span>${setup.role === r ? icon('check') : icon('chevron-right')}</button>`).join('')}</div>
+    </div><div class="lobby-b">
     <h2 class="sec">Tersambung</h2>
     <section class="card"><div id="devs"></div>
       <label class="rename">${icon('pencil')}<input id="name" maxlength="24" value="${C.esc(room.name)}" aria-label="Nama perangkat"></label></section>
     <div class="list actions">
       <button class="row" id="edit"><span class="sq-ic sm r-orange">${icon('square-pen')}</span><span class="row-t"><b>Edit naskah</b></span>${icon('chevron-right')}</button>
-      <button class="row" id="reset"><span class="sq-ic sm r-gray">${icon('users')}</span><span class="row-t"><b>Ubah jumlah perangkat</b></span>${icon('chevron-right')}</button>
+      ${desk ? '' : `<button class="row" id="reset"><span class="sq-ic sm r-gray">${icon('users')}</span><span class="row-t"><b>Ubah jumlah perangkat</b></span>${icon('chevron-right')}</button>`}
       <button class="row" id="leave"><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
       <button class="row" id="closeroom"><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>Tutup ruangan</b><span>Hapus naskah dan data ruangan untuk semua perangkat</span></span>${icon('chevron-right')}</button>
     </div>
+    </div>
   </main>`;
   bindHeader(app);
-  const qrb = app.querySelector('#qr');
-  try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); qrb.insertAdjacentHTML('afterbegin', qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })); } catch {}
-  qrb.onclick = () => { qrb.classList.toggle('hidden'); qrb.setAttribute('aria-label', qrb.classList.contains('hidden') ? 'Tampilkan kode QR' : 'Sembunyikan kode QR'); };
-  app.querySelector('#share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Prompter', url }); else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); } } catch {} };
+  bindRoomInfo(app);
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => goRole(b.dataset.role));
   const devs = app.querySelector('#devs');
   const upd = () => { devs.innerHTML = devicesHTML(); };
@@ -806,23 +915,9 @@ function renderLobby() {
   const nm = app.querySelector('#name');
   nm.onchange = () => { const v = nm.value.trim().slice(0, 24); if (v) { localStorage.setItem('prompter:name', v); room.name = v; room.setPresence({ name: v }); } };
   app.querySelector('#edit').onclick = openEditor;
-  app.querySelector('#reset').onclick = () => { localStorage.removeItem(K('setup')); location.hash = room.rid; route(); };
+  const rs = app.querySelector('#reset'); if (rs) rs.onclick = () => { localStorage.removeItem(K('setup')); location.hash = room.rid; route(); };
   app.querySelector('#leave').onclick = () => { localStorage.removeItem(K('lastRoom')); location.hash = ''; };
-  app.querySelector('#closeroom').onclick = () => {
-    const s = room.st;
-    if (s.rec && s.rec.on) { toast('Hentikan rekaman dulu sebelum menutup ruangan.'); return; }
-    confirmSheet({
-      title: `Tutup ruangan ${room.code}?`,
-      body: 'Semua perangkat keluar. Naskah, pustaka naskah, daftar take, dan data sambungan di ruangan ini dihapus. Take yang sudah ada di HP dan Mac tetap aman.',
-      yes: 'Tutup ruangan', danger: true
-    }, async () => {
-      try { await room.sync.destroy(); } catch { toast('Ruangan belum bisa ditutup. Cek koneksi lalu coba lagi.'); return; }
-      localStorage.removeItem(K('lastRoom'));
-      if (room) { room.close(); room = null; }
-      location.hash = '';
-      toast('Ruangan ditutup.');
-    });
-  };
+  app.querySelector('#closeroom').onclick = closeRoomFlow;
 }
 
 // ---------- Prompter ----------

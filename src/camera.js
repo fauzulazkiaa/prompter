@@ -62,7 +62,7 @@ export function renderCamera(room, ui) {
 
   app.innerHTML = `
   <div class="cam">
-    <video id="v" playsinline muted autoplay></video>
+    <div class="vmir" id="vmir"><video id="v" playsinline muted autoplay></video></div>
     <canvas class="freeze" id="frz" hidden></canvas>
     <div class="cam-grid" id="grid"></div>
     <div class="frame-guide" id="fguide" hidden></div>
@@ -263,9 +263,14 @@ export function renderCamera(room, ui) {
       if (best) { rearDev = best; setPref('rearDev', best); }
     }
     v.srcObject = stream;
+    // Cermin kamera depan dipasang di pembungkus, bukan di video: iOS salah menggambar
+    // video kamera depan yang diberi transform (kotak mengecil di tengah).
     v.classList.toggle('selfie', facing === 'user');
+    $('#vmir').classList.toggle('selfie', facing === 'user');
     showMsg('');
     v.onplaying = () => setTimeout(unfreeze, 120);
+    // Ukuran stream berubah (ganti kamera, putar HP): paksa video digambar ulang memenuhi layar.
+    v.onresize = () => { v.style.width = '100.01%'; requestAnimationFrame(() => { v.style.width = ''; }); };
     setTimeout(unfreeze, 1500);
     room.camStream = stream; room.emit('camstream');
     window.dispatchEvent(new Event('prompter-rescale'));

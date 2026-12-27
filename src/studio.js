@@ -19,7 +19,7 @@ export function renderStudio(room, ui) {
   app.innerHTML = `
   <header class="sbar" id="sbar">
     <div class="sbar-l">
-      <button class="chip" data-nav="pilih" aria-label="Ganti peran"><span class="chip-ic r-studio">${icon('monitor')}</span><span>${C.esc(room.code)}</span></button>
+      <button class="chip" id="roomchip" aria-label="Ruangan ${C.esc(room.code)}" title="Kode, QR, dan perangkat tersambung"><span class="chip-ic r-studio">${icon('monitor')}</span><span>${C.esc(room.code)}</span>${icon('chevron-down')}</button>
       <span class="conn" data-conn></span>
       <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}Rekam</button><button data-act="mode-practice">${icon('graduation-cap')}Latihan</button></div>
     </div>
@@ -42,21 +42,25 @@ export function renderStudio(room, ui) {
   </header>
   <main class="studio">
     <aside class="pane left">
-      <div class="pane-h"><b>${icon('file-text')}Naskah</b><span class="muted small" id="sstat"></span><span class="spacer"></span>
+      <div class="seg tabs ltabs" role="tablist"><button data-ltab="script" role="tab">${icon('file-text')}Naskah</button><button data-ltab="scenes" role="tab">${icon('list-video')}Adegan</button></div>
+      <div class="lpane" id="lp-script">
+      <div class="pane-h"><span class="muted small" id="sstat"></span><span class="spacer"></span>
         <button class="ibtn sm" id="imp" title="Impor .txt" aria-label="Impor file teks">${icon('file-up')}</button>
         <button class="ibtn sm" id="lib" title="Pustaka naskah" aria-label="Pustaka naskah">${icon('library')}</button>
         <input type="file" id="file" accept=".txt,text/plain" hidden></div>
       <textarea id="ed" spellcheck="false" placeholder="Tulis naskah…&#10;&#10;# Pembuka&#10;Halo semua…&#10;&#10;# Isi&#10;// catatan arahan&#10;Kalimat berikutnya. [JEDA]"></textarea>
       <div class="pane-f muted small"><span id="scount"></span><span># adegan · // catatan · [JEDA]</span></div>
       <div class="sstats" id="sstats"></div>
-      <div class="pane-h"><b>${icon('list-video')}Adegan</b></div>
-      <div class="scenelist" id="scenelist"></div>
+      </div>
+      <div class="lpane" id="lp-scenes"><div class="scenelist" id="scenelist"></div></div>
     </aside>
     <section class="s-center">
       <div class="viewer" id="viewer">
+        <div class="vstage" id="vstage">
         <video id="vv" playsinline muted autoplay></video>
         <canvas id="vc" hidden></canvas>
         <div class="vgrid" id="vgrid" hidden></div>
+        </div>
         <div class="vempty" id="vempty">${icon('video')}<span>Belum ada kamera</span></div>
         <div class="vlabel" id="vlabel"></div>
         <div class="vtools">
@@ -66,6 +70,7 @@ export function renderStudio(room, ui) {
           <button class="vt" data-mon="peak" title="Focus peaking">${icon('focus')}<span>Peaking</span></button>
           <button class="vt" data-mon="grid" title="Grid">${icon('grid-3x3')}</button>
           <button class="vt" id="lutimp" title="Impor LUT .cube">${icon('file-up')}<span>LUT</span></button>
+          <button class="vt" id="scopet" title="Tampilkan atau sembunyikan histogram dan waveform">${icon('chart-column')}<span>Scope</span></button>
           <input type="file" id="lutfile" accept=".cube" hidden>
         </div>
         <span class="vhint">${icon('crosshair')}Klik gambar untuk fokus</span>
@@ -79,20 +84,19 @@ export function renderStudio(room, ui) {
       </div>
     </section>
     <aside class="pane right">
-      <div class="seg tabs" role="tablist">
-        <button data-tab="cam" title="Kamera">${icon('video')}</button>
-        <button data-tab="takes" title="Take">${icon('clapperboard')}</button>
-        <button data-tab="rec" title="Rekam">${icon('list-checks')}</button>
-        <button data-tab="look" title="Tampilan">${icon('type')}</button>
-        <button data-tab="motion" title="Gerak">${icon('gauge')}</button>
-        <button data-tab="dev" title="Perangkat">${icon('users')}</button>
+      <div class="seg tabs rtabs" role="tablist">
+        <button data-tab="cam" role="tab">Kamera</button>
+        <button data-tab="takes" role="tab">Take</button>
+        <button data-tab="rec" role="tab">Rekam</button>
+        <button data-tab="look" role="tab">Teks</button>
+        <button data-tab="motion" role="tab">Gerak</button>
       </div>
       <div class="tabpane" id="pane-cam"></div>
       <div class="tabpane" id="pane-takes"></div>
       <div class="tabpane" id="pane-rec"></div>
       <div class="tabpane" id="pane-look"></div>
       <div class="tabpane" id="pane-motion"></div>
-      <div class="tabpane" id="pane-dev"><div id="devs"></div></div>
+
     </aside>
   </main>`;
   ui.bindHeader(app);
@@ -101,14 +105,46 @@ export function renderStudio(room, ui) {
   const $ = s => app.querySelector(s);
   bindControls($('#sbar'));
 
+  $('#roomchip').onclick = () => ui.openRoomSheet();
+  // ---------- Panel kiri: Naskah / Adegan ----------
+  const showL = t => {
+    setPref('ltab', t);
+    app.querySelectorAll('[data-ltab]').forEach(b => { b.classList.toggle('on', b.dataset.ltab === t); b.setAttribute('aria-selected', b.dataset.ltab === t); });
+    app.querySelectorAll('.lpane').forEach(p => { p.hidden = p.id !== 'lp-' + t; });
+  };
+  app.querySelectorAll('[data-ltab]').forEach(b => b.onclick = () => showL(b.dataset.ltab));
+  showL(pref('ltab', 'script'));
+  // ---------- Scope ----------
+  const showScopes = on => { setPref('scopes', on ? '1' : '0'); $('.scopes').hidden = !on; $('#scopet').classList.toggle('on', on); requestAnimationFrame(fitStage); };
+  $('#scopet').onclick = () => showScopes($('.scopes').hidden);
+  // ---------- Monitor mengikuti rasio video ----------
+  const fitStage = () => {
+    const vw0 = $('#viewer'), st = $('#vstage'), vid = $('#vv');
+    if (!vw0 || !st) return;
+    const W = vw0.clientWidth, H = vw0.clientHeight, ar = (vid.videoWidth && vid.videoHeight) ? vid.videoWidth / vid.videoHeight : 16 / 9;
+    let w = W, h = W / ar;
+    if (h > H) { h = H; w = H * ar; }
+    st.style.width = Math.floor(w) + 'px'; st.style.height = Math.floor(h) + 'px';
+  };
+  const ro = new ResizeObserver(fitStage); ro.observe($('#viewer')); onCleanup(() => ro.disconnect());
+  $('#vv').addEventListener('loadedmetadata', fitStage); $('#vv').addEventListener('resize', fitStage);
+  showScopes(pref('scopes', '1') === '1');
   // ---------- Tab ----------
   const showTab = t => {
+    if (t === 'dev') t = 'cam';
     tab = t; setPref('tab', t);
-    app.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    app.querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); b.setAttribute('aria-selected', b.dataset.tab === t); });
     app.querySelectorAll('.tabpane').forEach(p => { p.hidden = p.id !== 'pane-' + t; });
   };
   app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   showTab(tab);
+  // Setelah take selesai, buka daftar Take supaya hasilnya langsung terlihat.
+  let wasRec = !!(room.st.rec && room.st.rec.on && !room.st.rec.practice);
+  onCleanup(room.sub('state', () => {
+    const r = room.st.rec || {}, now = !!(r.on && !r.practice);
+    if (wasRec && !now) showTab('takes');
+    wasRec = now;
+  }));
 
   // ---------- Pratinjau prompter ----------
   const tv = mountText($('#pv'), room, { scale: 0.3 });
@@ -637,7 +673,5 @@ export function renderStudio(room, ui) {
   ['opts', 'view', 'state'].forEach(k => onCleanup(room.sub(k, redrawSettings)));
 
   // ---------- Perangkat ----------
-  const devs = $('#devs');
-  const upd = () => { devs.innerHTML = `<div class="pane-h"><b>${icon('users')}Perangkat</b></div>` + devicesHTML(); };
-  upd(); onCleanup(room.sub('devices', upd));
+
 }
