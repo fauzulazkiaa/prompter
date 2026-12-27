@@ -823,3 +823,4 @@ body.is-prompter #updbar,body.is-camera #updbar{bottom:auto;top:calc(56px + env(
 .devs li .devrm{margin-left:6px;flex:none}
 .devs li.stale .dn b{color:var(--muted)}
 #awakebar{top:auto;bottom:calc(128px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.scope.pv .preview{top:22px}
