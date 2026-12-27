@@ -559,9 +559,13 @@ export function renderStudio(room, ui) {
     const s = room.st, r = s.rec || {}, now = room.sync.now();
     const cv = C.cdView(s, now);
     tcst.textContent = cv ? (cv.breath ? 'Tarik napas, teks segera jalan' : `Teks jalan dalam ${cv.num}`)
+      : r.on && room.camAlarm && room.camAlarm.length ? `${room.camAlarm.join(', ')} tidak merekam`
       : r.on ? (s.playing ? 'Merekam, teks jalan' : 'Merekam, teks dijeda')
+      : r.practice ? 'Mode Latihan: kamera tidak merekam'
       : (camIds().length ? 'Tekan rekam, teks ikut jalan' : '');
     tcst.classList.toggle('live', !!r.on);
+    tcst.classList.toggle('alarm', !!(r.on && room.camAlarm && room.camAlarm.length));
+    if (!r.on) room.camAlarm = [];
   }, 200);
   onCleanup(() => clearInterval(stT));
   drawRec(); ['devices', 'opts', 'vision'].forEach(k => onCleanup(room.sub(k, drawRec)));
@@ -597,6 +601,7 @@ export function renderStudio(room, ui) {
         <div class="setrow"><span>${icon('square')}Berhenti di akhir</span>${tog('autoStop', o.autoStop)}</div>
         <div class="setrow"><span>${icon('timer')}Hitung mundur</span>${segO('cd', [[0, 'Tanpa'], [3, '3'], [5, '5'], [10, '10']], s.cd, 'state')}</div>
         <div class="setrow"><span>${icon('wind')}Jeda napas saat rekam</span>${segO('breath', [[0, 'Tanpa'], [2, '2 dtk'], [3, '3 dtk'], [5, '5 dtk']], o.breath == null ? 3 : o.breath)}</div>
+        <div class="setrow"><span>${icon('timer')}Rekam terus setelah baris terakhir</span>${segO('tail', [[2, '2 dtk'], [4, '4 dtk'], [6, '6 dtk']], o.tail == null ? 4 : o.tail)}</div>
         <div class="setrow"><span>${icon('link')}Tombol utama ikut merekam</span><button class="switch ${localStorage.getItem('prompter:linkRec') !== '0' ? 'on' : ''}" data-act="link" role="switch"></button></div>
       </div>
       <p class="muted small pad">Jeda napas memberi hening sebentar setelah hitung mundur, sebelum teks bergerak, supaya awal take bersih untuk dipotong. Penanda [JEDA] menghentikan teks, rekaman tetap jalan. Saat satu adegan dipilih, teks dan rekaman berhenti di akhir adegan itu.</p>

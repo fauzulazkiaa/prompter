@@ -64,18 +64,19 @@ export function startCameraShare(room) {
 }
 
 // Kirim satu take lewat data channel. Selesai saat Studio membalas "ok".
-export async function sendTake(dc, t, meta, onProg) {
+// paused(): selama true (mis. kamera sedang merekam), kiriman ditahan supaya rekaman tidak terganggu.
+export async function sendTake(dc, t, meta, onProg, paused = () => false) {
   const size = t.blob.size;
   dc.bufferedAmountLowThreshold = 1 << 20;
-  const ack = new Promise((res, rej) => {
-    const to = setTimeout(() => { dc.removeEventListener('message', h); rej(new Error('timeout')); }, 120000);
-    const h = e => { if (typeof e.data !== 'string') return; try { const m = JSON.parse(e.data); if (m.type === 'ok' && m.id === t.id) { clearTimeout(to); dc.removeEventListener('message', h); res(); } } catch {} };
-    dc.addEventListener('message', h);
-  });
+  let okSeen = false, okRes = null, to = null;
+  const h = e => { if (typeof e.data !== 'string') return; try { const m = JSON.parse(e.data); if (m.type === 'ok' && m.id === t.id) { okSeen = true; if (okRes) okRes(); } } catch {} };
+  dc.addEventListener('message', h);
   dc.send(JSON.stringify({ type: 'take', id: t.id, size, ...meta }));
   let off = 0;
+  try {
   while (off < size) {
     if (dc.readyState !== 'open') throw new Error('closed');
+    while (paused()) { await new Promise(r => setTimeout(r, 500)); if (dc.readyState !== 'open') throw new Error('closed'); }
     if (dc.bufferedAmount > (8 << 20)) await new Promise(r => dc.addEventListener('bufferedamountlow', r, { once: true }));
     const ab = await t.blob.slice(off, off + CHUNK).arrayBuffer();
     dc.send(ab);
@@ -83,7 +84,13 @@ export async function sendTake(dc, t, meta, onProg) {
     onProg && onProg(off / size);
   }
   dc.send(JSON.stringify({ type: 'end', id: t.id }));
-  await ack;
+  // Batas tunggu dihitung setelah berkas terkirim penuh; Mac butuh waktu merapikan berkas besar.
+  await new Promise((res, rej) => {
+    if (okSeen) return res();
+    okRes = res;
+    to = setTimeout(() => rej(new Error('timeout')), 120000 + Math.min(600000, size / 2e5));
+  });
+  } finally { clearTimeout(to); dc.removeEventListener('message', h); }
 }
 
 // Dijalankan di Studio: pratinjau dari kamera dan penerima take.

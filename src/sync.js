@@ -66,7 +66,7 @@ function firebaseSync(code, cfg) {
       onDisconnect(me).remove();
       set(me, { ...info, seen: serverTimestamp() });
       clearInterval(beat);
-      beat = setInterval(() => update(me, { seen: serverTimestamp() }), 30000);
+      beat = setInterval(() => update(me, { seen: serverTimestamp() }), 10000);
       return next => { next = JSON.parse(JSON.stringify(next)); meInfo = { ...meInfo, ...next }; update(me, { ...next, seen: serverTimestamp() }); };
     },
     close() {

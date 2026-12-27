@@ -591,14 +591,26 @@ export function renderCamera(room, ui) {
     try { await freshAudio(); } finally { beginning = false; }
     if (rec) return;
     { const at = stream.getAudioTracks()[0]; if (!at || at.readyState !== 'live') { note('Mic tidak terbaca. Take ini akan tanpa suara. Cek receiver mic.'); lastNoAudio = true; readHealth(); } }
-    chunks = [];
+    chunks = []; partIdx = 0; pendingPuts = []; partsFailed = false;
+    curTake = { id: `${Date.now()}-${n}-${room.id}`, n, scene: scene == null ? -1 : scene, room: room.code, at: room.sync.now(), type: mime || '' };
     const ropt = { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1) };
     if (!SAFARI) ropt.audioBitsPerSecond = 192000;
     try { rec = new MediaRecorder(stream, ropt); }
     catch { try { rec = new MediaRecorder(stream); } catch { showMsg('Perekam tidak bisa dimulai.'); return; } }
     recN = n; recScene = scene == null ? -1 : scene; recStart = room.sync.now();
-    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    // Tiap potongan langsung ditulis ke penyimpanan HP. Di memori hanya bila penyimpanan menolak.
+    rec.ondataavailable = e => {
+      if (!e.data || !e.data.size) return;
+      const i = partIdx++, data = e.data, meta = { ...curTake, type: (rec && rec.mimeType) || curTake.type };
+      pendingPuts.push(S.putPart({ id: `${meta.id}:${String(i).padStart(6, '0')}`, take: meta.id, i, blob: data, meta, t: Date.now() })
+        .then(() => true, () => { chunks[i] = data; if (!partsFailed) { partsFailed = true; note('Penyimpanan HP menolak potongan rekaman. Take ini hanya ada di memori.'); } return false; }));
+    };
     rec.onstop = finish;
+    rec.onerror = () => { note('Perekam berhenti karena kesalahan. Bagian yang sudah terekam disimpan.'); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {} };
+    recOri = landNow();
+    oriWarned = false;
+    const vt = stream.getVideoTracks()[0];
+    if (vt) vt.addEventListener('ended', () => { if (rec && rec.state !== 'inactive') { note('Kamera terputus di tengah take. Bagian yang sudah terekam disimpan.'); rec.stop(); } }, { once: true });
     rec.start(1000);
     camEl.classList.add('recording');
     if (IOS && audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
@@ -640,8 +652,14 @@ export function renderCamera(room, ui) {
     const type = (rec && rec.mimeType) || mime || 'video/mp4';
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
     const dur = room.sync.now() - recStart;
-    const blob = new Blob(chunks, { type });
+    const tk = curTake, nParts = partIdx, mem = chunks;
     rec = null; chunks = [];
+    await Promise.race([Promise.all(pendingPuts), new Promise(r => setTimeout(r, 8000))]);
+    let parts = [];
+    try { parts = (await S.allParts()).filter(p => p.take === tk.id); } catch {}
+    const byI = {}; parts.forEach(p => { byI[p.i] = p.blob; });
+    const list = []; for (let i = 0; i < nParts; i++) { const b = byI[i] || mem[i]; if (b) list.push(b); }
+    const blob = new Blob(list, { type });
     camEl.classList.remove('recording');
     setDark(false);
     resumeAudio();
@@ -656,9 +674,9 @@ export function renderCamera(room, ui) {
     lastNoAudio = !audioOk;
     if (!audioOk) note('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
     if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
-    const take = { id: `${Date.now()}-${recN}-${room.id}`, n: recN, scene: recScene, room: room.code, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
+    const take = { id: tk.id, n: recN, scene: recScene, room: room.code, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     let stored = true;
-    try { await S.putTake(take); } catch { memTakes.unshift(take); stored = false; }
+    try { await S.putTake(take); S.delParts(tk.id).catch(() => {}); } catch { memTakes.unshift(take); stored = false; note('Take belum tersimpan di HP. Simpan ke Foto atau kirim ke Mac sebelum menutup halaman ini.'); }
     // Rapikan berkas (durasi lengkap, bisa dibuka Foto dan QuickTime) sebelum dikirim ke Mac.
     if (blob.size < 900e6) {
       tidying = true;
@@ -716,6 +734,41 @@ export function renderCamera(room, ui) {
   let sending = false;
   const sring = $('#sring');
   let tidying = false;
+  let curTake = null, partIdx = 0, pendingPuts = [], partsFailed = false;
+  // Pulihkan take yang terputus (halaman tertutup atau crash saat merekam).
+  async function recoverParts() {
+    let parts = [];
+    try { parts = await S.allParts(); } catch { return; }
+    const groups = {};
+    parts.forEach(p => { if (!curTake || p.take !== curTake.id) (groups[p.take] = groups[p.take] || []).push(p); });
+    for (const [id, ps] of Object.entries(groups)) {
+      ps.sort((a, b) => a.i - b.i);
+      const m = ps[0].meta || {};
+      const type = m.type || 'video/mp4';
+      const blob = new Blob(ps.map(p => p.blob), { type });
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      const pz = x => String(x).padStart(2, '0');
+      const take = { id, n: m.n || 0, scene: m.scene ?? -1, room: m.room || room.code, at: m.at || ps[0].t, dur: Math.max(1000, ps[ps.length - 1].t - (m.at || ps[0].t)), type, name: `T${pz(m.n || 0)}-dipulihkan-${(room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12)}.${ext}`, size: blob.size, blob, thumb: '', saved: false, sent: false, recovered: true };
+      try { await S.putTake(take); await S.delParts(id); } catch { continue; }
+      if (take.room === room.code) room.sync.update('takes', { [`${take.n}/n`]: take.n, [`${take.n}/dur`]: take.dur, [`${take.n}/at`]: take.at, [`${take.n}/by`]: room.name, [`${take.n}/size`]: blob.size, [`${take.n}/scene`]: take.scene, [`${take.n}/recovered`]: true });
+      note(`Take ${take.n} yang terputus berhasil dipulihkan.`);
+      refreshThumb();
+    }
+  }
+  setTimeout(recoverParts, 2500);
+  // Rotasi dan layar ditinggalkan saat merekam.
+  let recOri = false, oriWarned = false;
+  const landNow = () => window.matchMedia('(orientation: landscape)').matches;
+  const onOri = () => { if (rec && !oriWarned && landNow() !== recOri) { oriWarned = true; note('Jangan putar HP saat merekam. Arah video bisa berubah di tengah take.'); } };
+  window.addEventListener('resize', onOri); onCleanup(() => window.removeEventListener('resize', onOri));
+  const onVis = () => {
+    if (document.visibilityState !== 'visible') return;
+    const vt = stream && stream.getVideoTracks()[0];
+    const dead = !vt || vt.readyState === 'ended' || vt.muted;
+    if (rec && dead && rec.state !== 'inactive') { note('Rekaman terhenti karena halaman Kamera ditinggalkan. Bagian yang sudah terekam disimpan.'); rec.stop(); }
+    else if (!rec && dead && !starting) start({ noPick: true });
+  };
+  document.addEventListener('visibilitychange', onVis); onCleanup(() => document.removeEventListener('visibilitychange', onVis));
   async function pump() {
     if (sending || rec || tidying || !room.opts.autoSend) return;
     const dc = Object.values(room.takeChannels || {}).find(d => d.readyState === 'open');
@@ -725,7 +778,7 @@ export function renderCamera(room, ui) {
     if (!t) return;
     sending = true; sring.hidden = false; sring.style.setProperty('--p', 0);
     try {
-      await sendTake(dc, t, { name: t.name, mime: t.type, n: t.n, scene: t.scene, dur: t.dur, at: t.at, by: room.name, tidy: !!t.tidy }, p => sring.style.setProperty('--p', p.toFixed(3)));
+      await sendTake(dc, t, { name: t.name, mime: t.type, n: t.n, scene: t.scene, dur: t.dur, at: t.at, by: room.name, tidy: !!t.tidy }, p => sring.style.setProperty('--p', p.toFixed(3)), () => !!rec || beginning);
       t.sent = true;
       try { await S.putTake(t); } catch {}
       room.sync.update('takes', { [`${t.n}/sent`]: true });

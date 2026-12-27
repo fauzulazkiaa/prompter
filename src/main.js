@@ -27,14 +27,26 @@ async function checkVersion() {
   try {
     const j = await (await fetch('version.json?t=' + Date.now(), { cache: 'no-store' })).json();
     if (j && j.v && j.v !== VERSION) {
+      const reload = () => { const q = new URLSearchParams(location.search); q.set('v', j.v); location.replace(location.pathname + '?' + q + location.hash); };
+      // Di tengah sesi (sudah memegang peran di ruangan), jangan muat ulang sendiri: tawarkan tombol Perbarui.
+      const inSession = room && room.role && !['lobby', 'pilih'].includes(room.role);
+      if (inSession) return offerUpdate(reload);
       const key = 'prompter:reload:' + j.v, tries = +(sessionStorage.getItem(key) || 0);
-      if (tries < 2) {
-        sessionStorage.setItem(key, tries + 1);
-        const q = new URLSearchParams(location.search); q.set('v', j.v);
-        location.replace(location.pathname + '?' + q + location.hash);
-      }
+      if (tries < 2) { sessionStorage.setItem(key, tries + 1); reload(); }
     }
   } catch {}
+}
+function offerUpdate(reload) {
+  let b = document.getElementById('updbar');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'updbar';
+    b.innerHTML = `<span>Versi baru tersedia</span><button type="button">Perbarui</button>`;
+    document.body.appendChild(b);
+  }
+  const busy = () => !!(room && room.st && room.st.rec && room.st.rec.on);
+  b.hidden = busy();
+  b.querySelector('button').onclick = () => { if (busy()) { toast('Tunggu sampai rekaman selesai.'); return; } reload(); };
+  clearInterval(b._t); b._t = setInterval(() => { b.hidden = busy(); }, 1000);
 }
 checkVersion();
 // Pesan kesalahan singkat di layar.
@@ -45,6 +57,18 @@ function toast(msg) {
   clearTimeout(t._h); t._h = setTimeout(() => { t.className = ''; }, 5000);
 }
 window.addEventListener('prompter-toast', e => toast(e.detail));
+// Layar tidak bisa ditahan menyala: beri tahu sekali per sesi dan laporkan ke Studio.
+let awakeWarned = false;
+window.addEventListener('prompter-awake', e => {
+  if (room && room.setPresence) room.setPresence({ awake: !!e.detail });
+  if (e.detail || awakeWarned || !room || !['prompter', 'camera'].includes(room.role)) return;
+  awakeWarned = true;
+  let b = document.getElementById('awakebar');
+  if (!b) { b = document.createElement('div'); b.id = 'awakebar'; document.body.appendChild(b); }
+  b.innerHTML = `<span>Browser ini tidak bisa menahan layar tetap menyala. Supaya layar tidak mati di tengah take, setel Pengaturan &gt; Layar &amp; Kecerahan &gt; Kunci Otomatis &gt; Tidak Pernah.</span><button type="button" aria-label="Tutup">OK</button>`;
+  b.querySelector('button').onclick = () => b.remove();
+  setTimeout(() => b.remove(), 20000);
+});
 window.addEventListener('prompter-error', e => toast('Gagal sinkron · ' + e.detail));
 window.addEventListener('error', e => toast('Error · ' + (e.message || '')));
 window.addEventListener('unhandledrejection', e => toast('Error · ' + ((e.reason && (e.reason.code || e.reason.message)) || '')));
@@ -67,7 +91,8 @@ function openRoom(code) {
     parsed: C.parseScript(''),
     sub(key, fn) { (subs[key] = subs[key] || []).push(fn); return () => { subs[key] = (subs[key] || []).filter(x => x !== fn); }; },
     emit(key) { (subs[key] || []).forEach(f => f()); },
-    get words() { return r.parsed.words; },
+    // Untuk kecepatan dan posisi: unit (kata dibaca + sedikit untuk judul dan catatan).
+    get words() { return r.parsed.units || r.parsed.words; },
     get st() { return { ...C.DEFAULT_STATE, ...(r.state || {}) }; },
     get vw() { return { ...C.DEFAULT_VIEW, ...(r.view || {}) }; },
     get opts() { return { ...C.DEFAULT_OPTS, ...((r.script && r.script.opts) || {}) }; },
@@ -100,7 +125,7 @@ function openRoom(code) {
   r.setPresence = sync.presence(r.id, { name: r.name, role: 'lobby', v: VERSION, desk: isDesktop() });
   localStorage.setItem(K('lastRoom'), code);
   room = r;
-  startLeader(r);
+  startLeader(r); startCamWatch(r);
   return r;
 }
 // iOS kadang membiarkan halaman tetap mengecil setelah HP diputar atau kamera dimulai ulang.
@@ -122,10 +147,14 @@ function startLeader(r) {
   let prev = null, endAt = 0;
   setInterval(() => {
     if (room !== r) return;
-    const d = r.devices || {};
-    const active = Object.keys(d).filter(id => d[id].role && d[id].role !== 'lobby').sort();
+    const d = r.devices || {}, now = r.sync.now();
+    // Pemimpin: perangkat yang benar-benar aktif (detak terakhir < 25 dtk), utamakan Studio lalu Remote.
+    const RANK = { studio: 0, remote: 1, prompter: 2, camera: 3 };
+    const live = id => id === r.id || !d[id].seen || now - d[id].seen < 25000;
+    const active = Object.keys(d).filter(id => d[id].role && d[id].role !== 'lobby' && live(id))
+      .sort((a, b) => (RANK[d[a].role] ?? 9) - (RANK[d[b].role] ?? 9) || (a < b ? -1 : 1));
     if (!active.length || active[0] !== r.id) { prev = null; return; }
-    const s = r.st, now = r.sync.now();
+    const s = r.st;
     if (!s.playing || C.countdownLeft(s, now) > 0) { prev = null; endAt = 0; return; }
     const p = r.pos(now);
     const sc = r.parsed.scenes[(s.rec && typeof s.rec.scene === 'number') ? s.rec.scene : -1];
@@ -141,12 +170,32 @@ function startLeader(r) {
     prev = p;
     if (p >= 0.999 && r.opts.autoStop) {
       if (!endAt) endAt = now;
-      if (now - endAt > 1500) {
+      if (now - endAt > Math.max(1, +(r.opts.tail ?? 4)) * 1000) {
         endAt = 0;
         if (s.rec && s.rec.on) recordToggle(); else r.sync.update('state', { playing: false, pos: 1, t: now });
       }
     }
   }, 100);
+}
+
+// Di Studio dan Remote: beri tahu bila kamera yang seharusnya ikut tidak merekam di tengah take.
+function startCamWatch(r) {
+  let take = -1, expect = [], warned = {}, names = {};
+  setInterval(() => {
+    if (room !== r || !['studio', 'remote'].includes(r.role)) return;
+    const s = r.st, rec = s.rec || {}, now = r.sync.now(), d = r.devices || {};
+    if (!rec.on || rec.practice) { take = -1; return; }
+    if (take !== rec.n) {
+      take = rec.n; warned = {};
+      expect = Object.keys(d).filter(id => d[id].role === 'camera' && d[id].cam && d[id].cam.ready && d[id].cam.armed !== false);
+      names = {}; expect.forEach(id => { names[id] = d[id].name || 'Kamera'; });
+    }
+    if (now - (rec.at || 0) < 4000) return;
+    const stale = id => d[id] && d[id].seen && now - d[id].seen > 25000;
+    const bad = expect.filter(id => !d[id] || !d[id].cam || !d[id].cam.rec || stale(id));
+    r.camAlarm = bad.map(id => names[id] || 'Kamera');
+    bad.forEach(id => { if (!warned[id]) { warned[id] = 1; toast(`${names[id] || 'Kamera'} tidak merekam. Cek HP Kamera itu.`); } });
+  }, 1000);
 }
 
 // ---------- Router ----------
@@ -471,6 +520,7 @@ function bindControls(root) {
 function precheck() {
   const out = [];
   const cams = Object.entries(room.devices || {}).filter(([, x]) => x.role === 'camera');
+  Object.entries(room.devices || {}).forEach(([, x]) => { if (x.role === 'prompter' && x.awake === false) out.push([x.name || 'Prompter', 'sun-dim', 'Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini']); });
   cams.forEach(([id, c]) => {
     const nm = c.name || 'Kamera', cam = c.cam || {}, h = cam.health || {};
     if (cam.armed === false) { out.push([nm, 'video-off', 'Tidak ikut merekam (sakelar Ikut merekam mati)', id]); return; }
@@ -478,6 +528,7 @@ function precheck() {
     if (h.free != null && h.free < 2e9) out.push([nm, 'hard-drive', `Memori tinggal ${gb(h.free)}`]);
     if (h.batt != null && h.batt < 20 && !h.chg) out.push([nm, 'battery-low', `Baterai ${h.batt}%`]);
     if (room.opts.needExtMic && cam.ready && !h.ext) out.push([nm, 'mic-off', 'Mikrofon eksternal belum tersambung']);
+    if (c.awake === false) out.push([nm, 'sun-dim', 'Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini']);
     ((room.vision || {})[id] || []).forEach(([ic, t]) => out.push([nm, ic, t]));
   });
   return out;

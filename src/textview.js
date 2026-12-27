@@ -5,7 +5,7 @@ export function mountText(box, room, { scale = 1, applyMirror = true, readline =
   box.classList.add('tv');
   box.innerHTML = `<div class="tv-stage"><div class="tv-text"></div></div>${readline ? '<div class="tv-line"><i></i><i></i></div>' : ''}`;
   const stage = box.querySelector('.tv-stage'), txt = box.querySelector('.tv-text'), rl = box.querySelector('.tv-line');
-  let max = 1;
+  let max = 1, pts = [], total = 1;
   const layout = () => {
     const v = room.vw, o = room.opts;
     const H = stage.clientHeight || 1;
@@ -28,15 +28,47 @@ export function mountText(box, room, { scale = 1, applyMirror = true, readline =
     box.style.setProperty('--line-y', (o.flipV && applyMirror ? H - lineY : lineY) + 'px');
     if (rl) rl.style.top = (o.flipV && applyMirror ? H - lineY : lineY) + 'px';
     max = Math.max(1, txt.offsetHeight - H);
+    measure(sy);
+  };
+  // Peta unit naskah ke tinggi layar: tiap potongan teks punya titik di tengah baris pertamanya.
+  // Dengan peta ini [JEDA], adegan, dan kecepatan cocok dengan yang terlihat, walau ada catatan dan judul.
+  function measure(sy) {
+    total = Math.max(1, room.parsed.units || room.parsed.words || 1);
+    const els = txt.querySelectorAll('[data-u0]');
+    const base = txt.getBoundingClientRect();
+    const rel = r => sy < 0 ? base.bottom - (r.top + r.bottom) / 2 : (r.top + r.bottom) / 2 - base.top;
+    const out = [];
+    for (const el of els) {
+      const rs = el.getClientRects(); if (!rs.length) continue;
+      const scale = base.height ? txt.offsetHeight / base.height : 1;
+      const uu = +el.dataset.u0;
+      // Satu titik per unit: penanda [JEDA] didahulukan dari teks sesudahnya.
+      if (!out.length || out[out.length - 1][0] !== uu) out.push([uu, rel(rs[0]) * scale]);
+      if (el === els[els.length - 1]) out.push([total, rel(rs[rs.length - 1]) * scale]);
+    }
+    if (out.length < 2) { pts = []; return; }
+    const y0 = out[0][1];
+    pts = out.map(([uu, y]) => [uu / total, Math.max(0, y - y0)]);
+  }
+  const yAt = p => {
+    if (!pts.length) return p * max;
+    if (p <= pts[0][0]) return pts[0][1];
+    let lo = 0, hi = pts.length - 1;
+    if (p >= pts[hi][0]) return pts[hi][1];
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (pts[m][0] <= p) lo = m; else hi = m; }
+    const [p0, a] = pts[lo], [p1, b] = pts[hi];
+    return p1 > p0 ? a + (b - a) * (p - p0) / (p1 - p0) : b;
   };
   const render = () => { txt.innerHTML = room.parsed.html; layout(); };
   render();
   const unsubs = [room.sub('script', render), room.sub('view', layout), room.sub('opts', layout)];
-  const ro = new ResizeObserver(layout); ro.observe(stage);
+  const ro = new ResizeObserver(layout); ro.observe(stage); ro.observe(txt);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout).catch(() => {});
   return {
     stage, txt,
     get max() { return max; },
-    tick(p) { txt.style.transform = `translate3d(0,${(-p * max).toFixed(1)}px,0)`; },
+    tick(p) { txt.style.transform = `translate3d(0,${(-yAt(p)).toFixed(1)}px,0)`; },
+    yAt,
     layout,
     destroy() { unsubs.forEach(u => u()); ro.disconnect(); }
   };

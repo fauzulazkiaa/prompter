@@ -3,13 +3,15 @@ const DB = 'prompter';
 let dbp = null;
 function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 2);
+    const r = indexedDB.open(DB, 3);
     r.onupgradeneeded = () => {
       const d = r.result;
-      ['takes', 'inbox', 'luts'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); });
+      ['takes', 'inbox', 'luts', 'parts'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); });
     };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const d = r.result; d.onversionchange = () => { d.close(); dbp = null; }; res(d); };
+    r.onerror = () => { dbp = null; rej(r.error); };
+    // Tab lain masih memakai versi lama: jangan menunggu selamanya.
+    r.onblocked = () => setTimeout(() => { dbp = null; rej(new Error('blocked')); }, 3000);
   });
   return dbp;
 }
@@ -39,5 +41,17 @@ export const allInbox = () => all('inbox');
 export const putLut = l => op('luts', 'readwrite', s => s.put(l));
 export const delLut = id => op('luts', 'readwrite', s => s.delete(id));
 export const allLuts = () => all('luts');
+// Potongan rekaman yang ditulis tiap detik selama merekam, supaya take tidak hilang bila halaman tertutup.
+export const putPart = p => op('parts', 'readwrite', s => s.put(p));
+export const allParts = () => all('parts');
+export async function delParts(takeId) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction('parts', 'readwrite'), st = t.objectStore('parts');
+    const r = st.openCursor();
+    r.onsuccess = () => { const c = r.result; if (!c) return; if (c.value.take === takeId) c.delete(); c.continue(); };
+    t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+  });
+}
 export async function persist() { try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {} }
 export async function usage() { try { return await navigator.storage.estimate(); } catch { return null; } }
