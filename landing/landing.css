@@ -148,7 +148,7 @@ h2{font-size:clamp(36px,5.6vw,64px);font-weight:700;letter-spacing:-.035em;line-
 .legend li::before{content:counter(l);display:inline-flex;width:22px;height:22px;border-radius:50%;background:#fff;color:#000;font-size:12px;font-weight:700;align-items:center;justify-content:center;margin-bottom:8px}
 .legend b{display:block;color:var(--fg);font-size:17px;margin-bottom:4px}
 @media (max-width:900px){.legend{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.legend{grid-template-columns:1fr}.pin{width:22px;height:22px;font-size:12px}}
+@media (max-width:560px){.legend{grid-template-columns:1fr}.pin{width:18px;height:18px;font-size:11px;box-shadow:0 0 0 3px rgba(255,59,48,.85),0 4px 10px rgba(0,0,0,.6)}}
 
 /* kalau ada masalah */
 .safe{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
