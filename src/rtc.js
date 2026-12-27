@@ -17,20 +17,30 @@ export function startCameraShare(room) {
     if (pc) { try { pc.close(); } catch {} delete peers[sid]; }
     if (room.takeChannels[sid]) { delete room.takeChannels[sid]; room.emit('takechan'); }
   };
+  // Selama merekam, pratinjau diturunkan supaya HP Kamera tidak panas dan rekaman tidak kehilangan frame.
+  let heavy = false;
+  const MAX_VIEWERS = 4;
+  const kind = {};
   const tune = (sender, small) => {
     try {
       const p = sender.getParameters();
       p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
-      p.encodings[0].maxBitrate = small ? 700000 : 2500000;
-      p.encodings[0].scaleResolutionDownBy = small ? 3 : 1.5;
+      const e = p.encodings[0];
+      e.maxBitrate = small ? (heavy ? 300000 : 700000) : (heavy ? 1200000 : 2500000);
+      e.scaleResolutionDownBy = small ? (heavy ? 4 : 3) : (heavy ? 2 : 1.5);
+      e.maxFramerate = heavy ? (small ? 12 : 20) : 30;
       sender.setParameters(p).catch(() => {});
     } catch {}
   };
+  const retune = () => Object.entries(peers).forEach(([sid, pc]) => pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video') tune(s, kind[sid]); }));
+  room.rtcLoad = on => { if (heavy === !!on) return; heavy = !!on; retune(); };
   async function connect(sid, opt = {}) {
     close(sid);
     const stream = room.camStream;
     if (!stream) { pending.set(sid, opt); return; }
     pending.delete(sid);
+    if (Object.keys(peers).length >= MAX_VIEWERS) return;
+    kind[sid] = !!opt.preview;
     const pc = new RTCPeerConnection({ iceServers: ICE });
     peers[sid] = pc;
     const vt = stream.getVideoTracks()[0];

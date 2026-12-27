@@ -53,5 +53,12 @@ export async function delParts(takeId) {
     t.oncomplete = () => res(); t.onerror = () => rej(t.error);
   });
 }
+// Tulis lalu hapus satu catatan kecil: memastikan HP benar-benar bisa menyimpan take.
+export async function selfTest() {
+  const id = 'selftest:' + Date.now();
+  await op('parts', 'readwrite', s => s.put({ id, take: '__test', i: 0, blob: new Blob(['x']), t: Date.now() }));
+  await op('parts', 'readwrite', s => s.delete(id));
+  return true;
+}
 export async function persist() { try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {} }
 export async function usage() { try { return await navigator.storage.estimate(); } catch { return null; } }

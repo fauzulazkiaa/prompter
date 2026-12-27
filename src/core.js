@@ -188,6 +188,18 @@ export function newCode() {
   for (const x of a) s += ALPH[x % ALPH.length];
   return s;
 }
+// Kunci ruangan: rahasia, tidak pernah tampil di layar. Tanpa kunci, perangkat harus minta izin masuk.
+export function newKey() {
+  let s = '';
+  const a = new Uint32Array(24);
+  crypto.getRandomValues(a);
+  for (const x of a) s += ALPH[x % ALPH.length];
+  return s;
+}
+export const validRid = r => /^[A-Z0-9]{4,8}-[A-Z0-9]{24}$/.test(r || '');
+export const ridCode = r => String(r || '').split('-')[0];
+export const MAX_SCRIPT = 60000;
+export const tooLongMsg = n => `Naskah terlalu panjang: ${n.toLocaleString('id-ID')} dari batas ${MAX_SCRIPT.toLocaleString('id-ID')} karakter. Pecah jadi dua naskah, lalu simpan satu per satu di Pustaka.`;
 export const validCode = c => /^[A-Z0-9]{4,8}$/.test(c || '');
 
 export function fmtDur(ms) {

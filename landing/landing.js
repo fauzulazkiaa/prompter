@@ -1,6 +1,6 @@
 (function () {
   // Link lama berkode ruangan (mis. #ABCD/camera): tawarkan masuk ruangan, tanpa dialihkan otomatis.
-  var m = /^#([A-Z0-9]{4,8})(\/[a-z]+)?$/.exec(location.hash);
+  var m = /^#([A-Z0-9]{4,8})(-[A-Z0-9]{24})?(\/[a-z]+)?$/.exec(location.hash);
   if (m) {
     document.getElementById('roomcode').textContent = m[1];
     document.getElementById('roomgo').href = 'app/' + location.search + location.hash;

@@ -57,7 +57,7 @@ export function renderCamera(room, ui) {
   let stream = null, rec = null, chunks = [], recStart = 0, recN = 0, recScene = -1, torchOn = false;
   let caps = {}, audioCtx = null, analyser = null, meterSrc = null;
   let zoom = { ok: false, base: 1, min: 1, max: 1, cur: 1 };
-  let armed = true;
+  let armed = pref('armed', '1') !== '0';
   const mime = pickMime();
 
   app.innerHTML = `
@@ -112,6 +112,11 @@ export function renderCamera(room, ui) {
   C.keepAwake(true);
   bindHeader(app);
   S.persist();
+  let storeOk = null;
+  S.selfTest().then(() => { storeOk = true; }, () => {
+    storeOk = false; presence();
+    note('HP ini tidak bisa menyimpan take (mode Privat atau memori penuh). Take hanya ada di memori: jangan tutup halaman sampai take terkirim ke Mac.');
+  });
   const $ = s => app.querySelector(s);
   const v = $('#v'), msg = $('#msg'), camEl = $('.cam');
   const note = t => window.dispatchEvent(new CustomEvent('prompter-toast', { detail: t }));
@@ -158,7 +163,7 @@ export function renderCamera(room, ui) {
     return o;
   };
   const presence = () => room.setPresence({ cam: {
-    ready: !!stream, rec: !!rec, dark: darkRec, fmt: `${RES_LABEL[res]}·${fps}`, res, fps, n: recN || 0, facing, armed,
+    ready: !!stream, rec: !!rec, dark: darkRec, store: storeOk !== false, fmt: `${RES_LABEL[res]}·${fps}`, res, fps, n: recN || 0, facing, armed,
     lenses: presets().map(fmtZ), lens: zoom.ok ? fmtZ(zoom.cur / zoom.base) : '',
     zoomNow: +(zoom.cur / zoom.base).toFixed(2), caps: capsInfo(), cur: { ...curVals, torch: torchOn }, health
   } });
@@ -592,7 +597,7 @@ export function renderCamera(room, ui) {
     if (rec) return;
     { const at = stream.getAudioTracks()[0]; if (!at || at.readyState !== 'live') { note('Mic tidak terbaca. Take ini akan tanpa suara. Cek receiver mic.'); lastNoAudio = true; readHealth(); } }
     chunks = []; partIdx = 0; pendingPuts = []; partsFailed = false;
-    curTake = { id: `${Date.now()}-${n}-${room.id}`, n, scene: scene == null ? -1 : scene, room: room.code, at: room.sync.now(), type: mime || '' };
+    curTake = { id: `${Date.now()}-${n}-${room.id}`, n, scene: scene == null ? -1 : scene, room: room.rid, at: room.sync.now(), type: mime || '' };
     const ropt = { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1) };
     if (!SAFARI) ropt.audioBitsPerSecond = 192000;
     try { rec = new MediaRecorder(stream, ropt); }
@@ -612,6 +617,7 @@ export function renderCamera(room, ui) {
     const vt = stream.getVideoTracks()[0];
     if (vt) vt.addEventListener('ended', () => { if (rec && rec.state !== 'inactive') { note('Kamera terputus di tengah take. Bagian yang sudah terekam disimpan.'); rec.stop(); } }, { once: true });
     rec.start(1000);
+    if (room.rtcLoad) room.rtcLoad(true);
     camEl.classList.add('recording');
     if (IOS && audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
     if (darkRec) setDark(true);
@@ -654,6 +660,7 @@ export function renderCamera(room, ui) {
     const dur = room.sync.now() - recStart;
     const tk = curTake, nParts = partIdx, mem = chunks;
     rec = null; chunks = [];
+    if (room.rtcLoad) room.rtcLoad(false);
     await Promise.race([Promise.all(pendingPuts), new Promise(r => setTimeout(r, 8000))]);
     let parts = [];
     try { parts = (await S.allParts()).filter(p => p.take === tk.id); } catch {}
@@ -674,11 +681,11 @@ export function renderCamera(room, ui) {
     lastNoAudio = !audioOk;
     if (!audioOk) note('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
     if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
-    const take = { id: tk.id, n: recN, scene: recScene, room: room.code, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
+    const take = { id: tk.id, n: recN, scene: recScene, room: room.rid, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     let stored = true;
     try { await S.putTake(take); S.delParts(tk.id).catch(() => {}); } catch { memTakes.unshift(take); stored = false; note('Take belum tersimpan di HP. Simpan ke Foto atau kirim ke Mac sebelum menutup halaman ini.'); }
     // Rapikan berkas (durasi lengkap, bisa dibuka Foto dan QuickTime) sebelum dikirim ke Mac.
-    if (blob.size < 900e6) {
+    if (blob.size < TIDY_MAX && !rec) {
       tidying = true;
       const t2 = await tidyFile(blob, type);
       tidying = false;
@@ -693,6 +700,8 @@ export function renderCamera(room, ui) {
     readHealth();
     setTimeout(pump, 800);
   }
+  // Merapikan butuh memori seukuran berkas. Batasi di HP; Mac merapikan sisanya saat menerima take.
+  const TIDY_MAX = Math.min(900e6, ((navigator.deviceMemory || 4) * 1e9) / 10, IOS ? 350e6 : 600e6);
   const memTakes = [];
   const getTakes = async () => { let a = []; try { a = await S.allTakes(); } catch {} return [...memTakes, ...a]; };
 
@@ -748,9 +757,9 @@ export function renderCamera(room, ui) {
       const blob = new Blob(ps.map(p => p.blob), { type });
       const ext = type.includes('mp4') ? 'mp4' : 'webm';
       const pz = x => String(x).padStart(2, '0');
-      const take = { id, n: m.n || 0, scene: m.scene ?? -1, room: m.room || room.code, at: m.at || ps[0].t, dur: Math.max(1000, ps[ps.length - 1].t - (m.at || ps[0].t)), type, name: `T${pz(m.n || 0)}-dipulihkan-${(room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12)}.${ext}`, size: blob.size, blob, thumb: '', saved: false, sent: false, recovered: true };
+      const take = { id, n: m.n || 0, scene: m.scene ?? -1, room: m.room || room.rid, at: m.at || ps[0].t, dur: Math.max(1000, ps[ps.length - 1].t - (m.at || ps[0].t)), type, name: `T${pz(m.n || 0)}-dipulihkan-${(room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12)}.${ext}`, size: blob.size, blob, thumb: '', saved: false, sent: false, recovered: true };
       try { await S.putTake(take); await S.delParts(id); } catch { continue; }
-      if (take.room === room.code) room.sync.update('takes', { [`${take.n}/n`]: take.n, [`${take.n}/dur`]: take.dur, [`${take.n}/at`]: take.at, [`${take.n}/by`]: room.name, [`${take.n}/size`]: blob.size, [`${take.n}/scene`]: take.scene, [`${take.n}/recovered`]: true });
+      if (take.room === room.rid) room.sync.update('takes', { [`${take.n}/n`]: take.n, [`${take.n}/dur`]: take.dur, [`${take.n}/at`]: take.at, [`${take.n}/by`]: room.name, [`${take.n}/size`]: blob.size, [`${take.n}/scene`]: take.scene, [`${take.n}/recovered`]: true });
       note(`Take ${take.n} yang terputus berhasil dipulihkan.`);
       refreshThumb();
     }
@@ -774,7 +783,7 @@ export function renderCamera(room, ui) {
     const dc = Object.values(room.takeChannels || {}).find(d => d.readyState === 'open');
     if (!dc) return;
     const gone = n => (((room.takes || {})[n] || {}).del);
-    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob && !(x.room === room.code && gone(x.n)));
+    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob && !(x.room === room.rid && gone(x.n)));
     if (!t) return;
     sending = true; sring.hidden = false; sring.style.setProperty('--p', 0);
     try {
@@ -795,7 +804,7 @@ export function renderCamera(room, ui) {
       const del = room.takes || {};
       let n = 0;
       for (const t of await getTakes()) {
-        if (t.room !== room.code || !del[t.n] || del[t.n].del !== 2) continue;
+        if (t.room !== room.rid || !del[t.n] || del[t.n].del !== 2) continue;
         if (rec && t.n === recN) continue;
         try { await S.delTake(t.id); } catch {}
         const i = memTakes.indexOf(t); if (i >= 0) memTakes.splice(i, 1);
@@ -811,6 +820,8 @@ export function renderCamera(room, ui) {
   // Rapikan take lama yang belum rapi. Tidak bisa sekaligus berbagi: iOS hanya membuka lembar Bagikan langsung dari ketukan.
   async function tidyTake(t) {
     if (t.tidy || !t.blob) return t;
+    if (t.blob.size >= TIDY_MAX) { t.tidyFail = true; return t; }
+    if (rec) return t;
     const r = await tidyFile(t.blob, t.type);
     if (r.ok) { t.blob = r.blob; t.type = r.type; t.size = r.blob.size; t.tidy = true; t.name = t.name.replace(/\.(mp4|webm)$/, r.type.includes('webm') ? '.webm' : '.mp4'); try { await S.putTake(t); } catch {} }
     else t.tidyFail = true;
@@ -926,9 +937,10 @@ export function renderCamera(room, ui) {
     const ctl = me().ctl;
     if (!ctl || !ctl.at || ctl.at <= lastCtl) return;
     lastCtl = ctl.at;
+    if (ctl.at < room.sync.now() - 20000) return;
     const ch = k => ctl[k] !== undefined && JSON.stringify(ctl[k]) !== JSON.stringify(applied[k]);
     const mark = k => { applied[k] = ctl[k]; };
-    if (ch('arm')) { armed = ctl.arm !== false; mark('arm'); updChips(); }
+    if (ch('arm')) { armed = ctl.arm !== false; setPref('armed', armed ? '1' : '0'); mark('arm'); updChips(); }
     if (ch('dark')) { setDarkRec(ctl.dark !== false); mark('dark'); }
     if (!rec) {
       let restart = false;
@@ -955,7 +967,7 @@ export function renderCamera(room, ui) {
 
   const onState = () => {
     const s = room.st, r = s.rec || {};
-    if (r.on && !rec && armed && !r.practice && (r.at || 0) >= joinedAt - 2000 && r.n !== recN) begin(r.n, r.scene);
+    if (r.on && !rec && armed && !r.practice && (r.at || 0) >= joinedAt - 2000 && (r.at || 0) >= room.sync.now() - 15000 && r.n !== recN) begin(r.n, r.scene);
     if (!r.on && rec && rec.state !== 'inactive') rec.stop();
   };
   onCleanup(room.sub('state', onState));

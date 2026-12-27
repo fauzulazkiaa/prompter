@@ -146,14 +146,19 @@ export function renderStudio(room, ui) {
   ed.addEventListener('input', () => {
     sstat.textContent = '…'; count();
     clearTimeout(typing);
-    typing = setTimeout(async () => { typing = null; await room.setText(ed.value); sstat.innerHTML = icon('check'); }, 600);
+    typing = setTimeout(async () => {
+      typing = null;
+      if (ed.value.length > C.MAX_SCRIPT) { sstat.innerHTML = `<b class="badt">${ed.value.length.toLocaleString('id-ID')}/${C.MAX_SCRIPT.toLocaleString('id-ID')} karakter, belum tersimpan</b>`; toast(C.tooLongMsg(ed.value.length)); return; }
+      try { await room.setText(ed.value); sstat.innerHTML = icon('check'); } catch { sstat.textContent = 'Belum tersimpan'; }
+    }, 600);
   });
   ed.addEventListener('blur', () => setTimeout(fromRoom, 800));
   onCleanup(() => clearTimeout(typing));
   $('#imp').onclick = () => $('#file').click();
   $('#file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    const t = (await f.text()).slice(0, 60000);
+    const t = await f.text();
+    if (t.length > C.MAX_SCRIPT) { toast(C.tooLongMsg(t.length)); e.target.value = ''; return; }
     ed.value = t; await room.setText(t); await room.actions.reset(); count(); e.target.value = '';
   };
 
@@ -184,7 +189,7 @@ export function renderStudio(room, ui) {
         const first = (ed.value.trim().split('\n')[0] || 'Naskah').replace(/^(\/\/|#)\s*/, '').slice(0, 40);
         const name = prompt('Nama naskah', first); if (!name) return;
         if (items.length >= 30) { alert('Pustaka penuh (30). Hapus salah satu dulu.'); return; }
-        await room.sync.update('script', { ['library/' + Date.now().toString(36)]: { name: name.slice(0, 60), text: ed.value.slice(0, 60000), at: room.sync.now() } });
+        await room.sync.update('script', { ['library/' + Date.now().toString(36)]: { name: name.slice(0, 60), text: ed.value.slice(0, C.MAX_SCRIPT), at: room.sync.now() } });
         draw();
       };
       w.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => { const it = lib[b.dataset.load]; ed.value = it.text; await room.setText(it.text); await room.actions.reset(); count(); w.remove(); });

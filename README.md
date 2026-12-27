@@ -26,6 +26,8 @@ Tulis versi yang sama ke `app/version.json`, `version.json`, dan `?v=` di `app/i
 ## Struktur
 - `index.html`, `landing/`: landing page. Link lama berkode ruangan (`/prompter/#KODE`) memunculkan tombol "Masuk ruangan" di atas, tanpa dialihkan otomatis.
 - `app/`: aplikasi (hasil build, `config.js`, manifest). Sinkron memakai Firebase Realtime Database (`app/config.js`, aturan di `database.rules.json`).
+- Ruangan: kode pendek yang tampil di layar, ditambah kunci rahasia 24 huruf yang hanya ada di tautan dan QR. Perangkat yang mengetik kode saja harus diizinkan dari perangkat di ruangan (pertukaran kunci ECDH P-256, lalu AES-GCM). Ruangan yang 7 hari tidak dipakai ditolak server, dan Tutup ruangan menghapus isinya.
+- Setiap kali `database.rules.json` berubah, tempel isinya di Firebase Console > Realtime Database > Rules, lalu Publish.
 
 Ikon dari [Lucide](https://lucide.dev), lisensi ISC (`LICENSE-lucide.txt`).
 Berkas take dirapikan (tanpa encode ulang) dengan [Mediabunny](https://mediabunny.dev), lisensi MPL-2.0, dibundel tanpa diubah di `app/remux.js`.

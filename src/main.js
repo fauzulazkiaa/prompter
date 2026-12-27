@@ -1,4 +1,5 @@
-import { createSync } from './sync.js';
+import { createSync, createLobby } from './sync.js';
+import { pairSupported, newPair, checkDigits, seal, unseal } from './pair.js';
 import * as C from './core.js';
 import qrcode from 'qrcode-generator';
 import { renderStudio } from './studio.js';
@@ -80,13 +81,14 @@ const onCleanup = fn => cleanup.push(fn);
 function clearView() { cleanup.forEach(f => { try { f(); } catch {} }); cleanup = []; C.keepAwake(false); document.body.className = ''; document.querySelectorAll('.modal').forEach(m => m.remove()); }
 
 // ---------- Ruangan ----------
-function openRoom(code) {
-  if (room && room.code === code) return room;
+function openRoom(rid) {
+  if (room && room.rid === rid) return room;
   if (room) room.close();
-  const sync = createSync(code, CFG);
+  const sync = createSync(rid, CFG);
   const subs = {};
+  const code = C.ridCode(rid);
   const r = {
-    code, sync, id: C.uid(), name: C.deviceName(), role: 'lobby',
+    rid, code, sync, id: C.uid(), name: C.deviceName(), role: 'lobby',
     state: null, view: null, script: null, devices: {}, takes: {}, connected: false, loaded: {},
     parsed: C.parseScript(''),
     sub(key, fn) { (subs[key] = subs[key] || []).push(fn); return () => { subs[key] = (subs[key] || []).filter(x => x !== fn); }; },
@@ -98,9 +100,27 @@ function openRoom(code) {
     get opts() { return { ...C.DEFAULT_OPTS, ...((r.script && r.script.opts) || {}) }; },
     pos(now = sync.now()) { return C.posAt(r.st, now, r.words, r.opts.smooth); },
     setOpt(k, v) { return sync.update('script', { ['opts/' + k]: v }); },
-    setText(text) { localStorage.setItem('prompter:lastScript', text); return sync.update('script', { text, at: sync.now(), by: r.name }); },
-    close() { sync.close(); }
+    setText(text) {
+      localStorage.setItem('prompter:lastScript', text);
+      if (text.length > C.MAX_SCRIPT) { const e = new Error('too-long'); e.code = 'too-long'; toast(C.tooLongMsg(text.length)); return Promise.reject(e); }
+      return sync.update('script', { text, at: sync.now(), by: r.name });
+    },
+    close() { clearInterval(touchT); if (lobbyOff) lobbyOff(); if (lobby) lobby.close(); sync.close(); }
   };
+  // Ruangan dipakai: perbarui tanda waktu supaya tidak kedaluwarsa (7 hari tanpa dipakai).
+  sync.touch();
+  const touchT = setInterval(() => sync.touch(), 30 * 60000);
+  sync.on('meta', v => {
+    if (v && v.closed && room === r) {
+      localStorage.removeItem(K('lastRoom'));
+      toast('Ruangan ini sudah ditutup.');
+      room.close(); room = null;
+      location.hash = '';
+    }
+  });
+  // Permintaan masuk dari perangkat yang hanya tahu kode.
+  const lobby = pairSupported() ? createLobby(code, CFG) : null;
+  const lobbyOff = lobby ? lobby.watch(v => askJoin(r, lobby, v)) : null;
   r.actions = C.makeActions(sync, () => r.st, () => r.words);
   let lastText = null;
   ['state', 'view', 'script', 'devices', 'takes'].forEach(key => sync.on(key, v => {
@@ -120,10 +140,10 @@ function openRoom(code) {
     }
     r.emit(key);
   }));
-  sync.onConnection(ok => { r.connected = ok; r.emit('conn'); });
+  sync.onConnection(ok => { r.connected = ok; if (ok) r.everConnected = true; r.emit('conn'); });
   r.sub('state', clapWatch);
   r.setPresence = sync.presence(r.id, { name: r.name, role: 'lobby', v: VERSION, desk: isDesktop() });
-  localStorage.setItem(K('lastRoom'), code);
+  localStorage.setItem(K('lastRoom'), rid);
   room = r;
   startLeader(r); startCamWatch(r);
   return r;
@@ -204,9 +224,11 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
   const [code, roleRaw] = h.split('/');
   const role = (roleRaw || '').toLowerCase();
-  if (!C.validCode(code)) { if (room) { room.close(); room = null; } return renderStart(); }
+  if (!C.validRid(code) && !C.validCode(code)) { if (room) { room.close(); room = null; } return renderStart(); }
   const setup = getSetup();
   if (!setup && role !== 'pilih') return renderStart(code);
+  // Hanya kode tanpa kunci: minta izin ke perangkat yang sudah di ruangan.
+  if (!C.validRid(code)) { if (room) { room.close(); room = null; } return renderJoin(code, role && role !== 'pilih' ? role : (setup ? setup.role : 'prompter')); }
   openRoom(code);
   if (role === 'prompter') return renderPrompter();
   if (role === 'remote') return renderRemote();
@@ -219,7 +241,7 @@ window.addEventListener('hashchange', route);
 const goRole = role => {
   if (room.unsaved && room.role === 'camera' && !confirm('Ada take yang belum disimpan ke Foto. Take tetap ada di galeri. Lanjut?')) return;
   if (role && role !== 'pilih') { const s = getSetup() || { count: 3 }; s.role = role; setSetup(s); }
-  location.hash = `${room.code}${role ? '/' + role : ''}`;
+  location.hash = `${room.rid}${role ? '/' + role : ''}`;
 };
 
 // ---------- Layar awal ----------
@@ -253,9 +275,9 @@ function renderStart(joinCode) {
     } else {
       body = `<button class="back" data-back aria-label="Kembali">${icon('chevron-left')}</button>
         <div class="hero">${squircle(role, 'lg')}<h1>${roleName(role, count)}</h1>${desk ? '' : `<span class="pill-muted">${count} perangkat</span>`}</div>
-        ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} Masuk ${C.esc(joinCode)}</button>` : `
+        ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} Masuk ${C.esc(C.ridCode(joinCode))}</button>` : `
         <div class="list">
-          ${last && C.validCode(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(last)}</b><span>Ruangan terakhir</span></span>${icon('chevron-right')}</button>` : ''}
+          ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>Ruangan terakhir</span></span>${icon('chevron-right')}</button>` : ''}
           <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>Ruangan baru</b><span>Buat kode baru</span></span>${icon('chevron-right')}</button>
         </div>
         <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
@@ -270,7 +292,7 @@ function renderStart(joinCode) {
     const enter = c => { location.hash = `${c}/${role}`; if (location.hash.slice(1).toUpperCase() === `${c}/${role}`.toUpperCase()) route(); };
     const g = app.querySelector('#go'); if (g) g.onclick = () => enter(joinCode);
     const l = app.querySelector('#last'); if (l) l.onclick = () => enter(last);
-    const cr = app.querySelector('#create'); if (cr) cr.onclick = () => enter(C.newCode());
+    const cr = app.querySelector('#create'); if (cr) cr.onclick = () => enter(`${C.newCode()}-${C.newKey()}`);
     const j = app.querySelector('#join');
     if (j) j.onsubmit = e => {
       e.preventDefault();
@@ -295,8 +317,10 @@ function bindHeader(root) {
     const n = Object.keys(room.devices || {}).length;
     const k = room.sync.mode === 'local' ? 'bad' : (room.connected ? 'ok' : 'off');
     c.className = 'conn ' + k;
-    c.innerHTML = `${icon(k === 'ok' ? 'wifi' : 'wifi-off')}<span>${k === 'ok' ? n : k === 'bad' ? 'Lokal' : '…'}</span>`;
-    c.title = k === 'ok' ? `Tersambung, ${n} perangkat` : k === 'bad' ? 'Tidak tersinkron' : 'Menyambung';
+    const lost = k === 'off' && room.everConnected;
+    c.innerHTML = `${icon(k === 'ok' ? 'wifi' : 'wifi-off')}<span>${k === 'ok' ? n : k === 'bad' ? 'Lokal' : lost ? 'Putus' : '…'}</span>`;
+    c.title = k === 'ok' ? `Tersambung, ${n} perangkat` : k === 'bad' ? 'Tidak tersinkron' : lost ? 'Koneksi putus' : 'Menyambung';
+    c.setAttribute('role', 'status'); c.setAttribute('aria-label', c.title);
   });
   upd();
   onCleanup(room.sub('devices', upd)); onCleanup(room.sub('conn', upd));
@@ -525,6 +549,7 @@ function precheck() {
     const nm = c.name || 'Kamera', cam = c.cam || {}, h = cam.health || {};
     if (cam.armed === false) { out.push([nm, 'video-off', 'Tidak ikut merekam (sakelar Ikut merekam mati)', id]); return; }
     if (!cam.ready) out.push([nm, 'video-off', 'Kamera belum menyala. Buka halaman Kamera di HP itu']);
+    if (cam.store === false) out.push([nm, 'hard-drive', 'Tidak bisa menyimpan take di HP. Take hilang kalau halaman tertutup sebelum terkirim ke Mac']);
     if (h.free != null && h.free < 2e9) out.push([nm, 'hard-drive', `Memori tinggal ${gb(h.free)}`]);
     if (h.batt != null && h.batt < 20 && !h.chg) out.push([nm, 'battery-low', `Baterai ${h.batt}%`]);
     if (room.opts.needExtMic && cam.ready && !h.ext) out.push([nm, 'mic-off', 'Mikrofon eksternal belum tersambung']);
@@ -540,6 +565,100 @@ function armCams(ids) {
     .forEach(id => { patch[`${id}/ctl`] = { ...((d[id] || {}).ctl || {}), arm: true, at }; });
   return Object.keys(patch).length ? room.sync.update('devices', patch) : Promise.resolve();
 }
+// Lembar konfirmasi sederhana: judul, penjelasan, Batal dan satu tombol aksi.
+function confirmSheet({ title, body, yes, no = 'Batal', danger = false, ic = 'triangle-alert' }, onYes, onNo) {
+  const w = document.createElement('div');
+  w.className = 'modal';
+  w.innerHTML = `<div class="sheet alert" role="alertdialog" aria-label="${C.esc(title)}"><div class="alert-ic">${icon(ic)}</div><b>${C.esc(title)}</b>${body ? `<p class="muted">${body}</p>` : ''}
+    <div class="alert-act"><button class="btn" data-no>${C.esc(no)}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-yes>${C.esc(yes)}</button></div></div>`;
+  document.body.appendChild(w);
+  const done = () => w.remove();
+  w.querySelector('[data-no]').onclick = () => { done(); if (onNo) onNo(); };
+  w.querySelector('[data-yes]').onclick = () => { done(); onYes(); };
+  return { el: w, close: done };
+}
+
+// ---------- Izin bergabung ----------
+const REQ_TTL = 3 * 60000;
+const ROLE_LABEL = r => (ROLE[r] ? ROLE[r][0] : 'perangkat');
+const asked = {};
+// Di perangkat yang sudah di ruangan: tampilkan permintaan masuk.
+function askJoin(r, lobby, all) {
+  if (room !== r) return;
+  const now = lobby.now();
+  // Kamera yang sedang merekam tidak diganggu, kecuali hanya kamera yang ada di ruangan.
+  const others = Object.entries(r.devices || {}).filter(([id, d]) => id !== r.id && d.role !== 'camera' && d.role !== 'lobby' && now - (d.seen || 0) < 30000);
+  const quiet = r.role === 'camera' && (others.length || (r.st.rec && r.st.rec.on));
+  const reqs = Object.entries(all).filter(([, q]) => q && q.pub && !q.ok);
+  reqs.forEach(([id, q]) => { if (now - (q.t || 0) > REQ_TTL) lobby.remove(id); });
+  const live = reqs.filter(([, q]) => now - (q.t || 0) <= REQ_TTL);
+  Object.keys(asked).forEach(id => { if (!live.some(([x]) => x === id)) { asked[id].close(); delete asked[id]; } });
+  if (quiet) return;
+  live.forEach(async ([id, q]) => {
+    if (asked[id]) return;
+    asked[id] = { close() {} };
+    const digits = await checkDigits(q.pub).catch(() => '');
+    if (!asked[id]) return;
+    const many = live.length > 1 ? `<br><b class="warnt">Ada ${live.length} permintaan sekaligus. Izinkan hanya yang angkanya cocok.</b>` : '';
+    asked[id] = confirmSheet({
+      ic: 'user-plus',
+      title: `${q.name || 'Perangkat'} mau masuk sebagai ${ROLE_LABEL(q.role)}`,
+      body: `Izinkan hanya kalau angka di layar perangkat itu sama dengan <b class="pairdigits">${C.esc(digits)}</b>.${many}`,
+      yes: 'Izinkan', no: 'Tolak'
+    }, async () => {
+      delete asked[id];
+      try { await lobby.answer(id, await seal(q.pub, r.rid)); toast(`${q.name || 'Perangkat'} diizinkan masuk.`); }
+      catch { toast('Izin belum terkirim. Cek koneksi lalu minta perangkat itu mencoba lagi.'); }
+    }, () => { delete asked[id]; lobby.answer(id, { deny: true }).catch(() => {}); });
+  });
+}
+
+// Di perangkat baru: minta izin masuk dengan kode saja.
+function renderJoin(code, role) {
+  document.body.className = 'is-start';
+  const back = () => { location.hash = ''; };
+  const shell = inner => { app.innerHTML = `<main class="start"><div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody join-wait">${inner}</div></main>`; };
+  if (!pairSupported()) {
+    shell(`<h1>Tidak bisa minta izin</h1><p class="muted">Browser ini tidak mendukung sambungan aman. Pindai QR dari perangkat yang sudah di ruangan.</p><button class="btn wide" data-back>Kembali</button>`);
+    app.querySelector('[data-back]').onclick = back; return;
+  }
+  const lobby = createLobby(code, CFG);
+  let req = null, slow = null, done = false;
+  onCleanup(() => { clearTimeout(slow); if (req && !done) req.cancel(); lobby.close(); });
+  (async () => {
+    const pair = await newPair();
+    const digits = await checkDigits(pair.pub);
+    shell(`<span class="sq-ic lg r-${role}">${icon(ROLE[role] ? ROLE[role][1] : 'log-in')}</span>
+      <h1>Minta izin masuk ${C.esc(code)}</h1>
+      <p class="muted">Buka Prompter di perangkat yang sudah ada di ruangan ini, lalu ketuk <b>Izinkan</b>. Pastikan angkanya sama:</p>
+      <div class="pairdigits big" aria-label="Angka pencocokan">${C.esc(digits)}</div>
+      <p class="muted small" data-st>Menunggu izin…</p>
+      <button class="btn wide" data-back>Batal</button>`);
+    app.querySelector('[data-back]').onclick = back;
+    const st = app.querySelector('[data-st]');
+    slow = setTimeout(() => { st.textContent = 'Belum ada jawaban. Pastikan kodenya benar dan perangkat di ruangan sedang membuka Prompter. Ruangan dari versi sebelum 27 Desember tidak bisa dimasuki lagi: buat ruangan baru.'; }, 40000);
+    req = lobby.request({ name: C.deviceName().slice(0, 40), role, pub: pair.pub }, async ok => {
+      if (done) return;
+      if (ok.deny) { done = true; st.textContent = 'Permintaan ditolak.'; req.cancel(); return; }
+      try {
+        const rid = await unseal(pair.kp, ok);
+        if (!C.validRid(rid) || C.ridCode(rid) !== code) throw new Error('bad');
+        done = true; req.cancel();
+        location.hash = `${rid}/${role}`;
+      } catch { st.textContent = 'Jawaban tidak bisa dibuka. Coba minta izin lagi.'; }
+    });
+    req.ready.catch(() => { st.textContent = 'Permintaan belum terkirim. Cek koneksi lalu coba lagi.'; });
+  })();
+}
+
+window.addEventListener('prompter-denied', () => {
+  confirmSheet({
+    ic: 'shield-alert', title: 'Server menolak ruangan ini',
+    body: 'Aturan Firebase belum diperbarui untuk versi ini, atau ruangan sudah 7 hari tidak dipakai. Kalau ruangannya baru, tempel isi <b>database.rules.json</b> terbaru di Firebase Console, bagian Realtime Database, tab Rules, lalu tekan Publish.',
+    yes: 'Buat ruangan baru', no: 'Tutup'
+  }, () => { localStorage.removeItem(K('lastRoom')); if (room) { room.close(); room = null; } location.hash = ''; });
+});
+
 function askPrecheck(list) {
   return new Promise(res => {
     const off = list.filter(x => x[3]).map(x => x[3]);
@@ -631,7 +750,7 @@ function openEditor() {
   document.body.appendChild(wrap);
   const ta = wrap.querySelector('textarea');
   ta.value = room.script?.text || '';
-  const cnt = () => { const st = C.scriptStats(ta.value, room.st.wpm); wrap.querySelector('[data-count]').innerHTML = `${st.words} kata · ${C.fmtDur(st.dur)} · ${st.sentences} kalimat${st.longs.length ? ` · <b class="warnt">${st.longs.length} terlalu panjang</b>` : ''}`; };
+  const cnt = () => { const st = C.scriptStats(ta.value, room.st.wpm), L = ta.value.length; wrap.querySelector('[data-count]').innerHTML = `${st.words} kata · ${C.fmtDur(st.dur)} · ${st.sentences} kalimat${st.longs.length ? ` · <b class="warnt">${st.longs.length} terlalu panjang</b>` : ''}${L > C.MAX_SCRIPT * 0.85 ? ` · <b class="${L > C.MAX_SCRIPT ? 'badt' : 'warnt'}">${L.toLocaleString('id-ID')}/${C.MAX_SCRIPT.toLocaleString('id-ID')} karakter</b>` : ''}`; };
   cnt(); ta.addEventListener('input', cnt);
   const close = () => wrap.remove();
   wrap.querySelector('[data-x]').onclick = close;
@@ -639,10 +758,11 @@ function openEditor() {
   wrap.querySelector('[data-save]').onclick = () => {
     // Tutup langsung; simpan ke ruangan di belakang supaya tombol terasa responsif walau koneksi lambat.
     const text = ta.value.replace(/\r\n/g, '\n');
+    if (text.length > C.MAX_SCRIPT) { toast(C.tooLongMsg(text.length)); return; }
     close();
     Promise.resolve(room.setText(text)).then(() => room.actions.reset())
       .then(() => toast('Naskah tersimpan'))
-      .catch(() => { localStorage.setItem('prompter:lastScript', text); toast('Naskah belum tersimpan ke ruangan. Cek koneksi lalu simpan lagi.'); });
+      .catch(e => { localStorage.setItem('prompter:lastScript', text); if (!e || e.code !== 'too-long') toast('Naskah belum tersimpan ke ruangan. Cek koneksi lalu simpan lagi.'); });
   };
   setTimeout(() => ta.focus(), 50);
 }
@@ -651,7 +771,7 @@ function openEditor() {
 function renderLobby() {
   setRole('lobby');
   document.body.className = 'is-lobby';
-  const url = `${location.origin}${location.pathname}#${room.code}`;
+  const url = `${location.origin}${location.pathname}#${room.rid}`;
   const setup = getSetup() || { count: 3 };
   const desk = isDesktop();
   const roles = desk ? ['studio', 'prompter'] : (setup.count === 2 ? ['prompter', 'camera'] : ['prompter', 'camera', 'remote']);
@@ -659,8 +779,9 @@ function renderLobby() {
   <main class="lobby">
     <section class="codebox">
       <div class="codeinfo"><span class="eyebrow">Ruangan</span><div class="code">${C.esc(room.code)}</div><button class="pillbtn" id="share">${icon('share')}<span>Bagikan</span></button></div>
-      <div class="qr" id="qr"></div>
+      <button class="qr hidden" id="qr" aria-label="Tampilkan kode QR"><span class="qr-cover">${icon('qr-code')}<span>Ketuk untuk lihat QR</span></span></button>
     </section>
+    <p class="muted small codehint">HP lain cukup ketik kode ${C.esc(room.code)}, lalu kamu izinkan dari perangkat ini. QR dan tautan Bagikan langsung masuk tanpa izin, jadi jangan sampai terekam kamera.</p>
     <h2 class="sec">Perangkat ini sebagai</h2>
     <div class="list">${roles.map(r => `<button class="row ${setup.role === r ? 'on' : ''}" data-role="${r}">${squircle(r)}<span class="row-t"><b>${roleName(r, desk ? 3 : setup.count)}</b><span>${roleSub(r, desk ? 3 : setup.count)}</span></span>${setup.role === r ? icon('check') : icon('chevron-right')}</button>`).join('')}</div>
     <h2 class="sec">Tersambung</h2>
@@ -669,11 +790,14 @@ function renderLobby() {
     <div class="list actions">
       <button class="row" id="edit"><span class="sq-ic sm r-orange">${icon('square-pen')}</span><span class="row-t"><b>Edit naskah</b></span>${icon('chevron-right')}</button>
       <button class="row" id="reset"><span class="sq-ic sm r-gray">${icon('users')}</span><span class="row-t"><b>Ubah jumlah perangkat</b></span>${icon('chevron-right')}</button>
-      <button class="row" id="leave"><span class="sq-ic sm r-red">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
+      <button class="row" id="leave"><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
+      <button class="row" id="closeroom"><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>Tutup ruangan</b><span>Hapus naskah dan data ruangan untuk semua perangkat</span></span>${icon('chevron-right')}</button>
     </div>
   </main>`;
   bindHeader(app);
-  try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); app.querySelector('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch {}
+  const qrb = app.querySelector('#qr');
+  try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); qrb.insertAdjacentHTML('afterbegin', qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })); } catch {}
+  qrb.onclick = () => { qrb.classList.toggle('hidden'); qrb.setAttribute('aria-label', qrb.classList.contains('hidden') ? 'Tampilkan kode QR' : 'Sembunyikan kode QR'); };
   app.querySelector('#share').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Prompter', url }); else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); } } catch {} };
   app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => goRole(b.dataset.role));
   const devs = app.querySelector('#devs');
@@ -682,8 +806,23 @@ function renderLobby() {
   const nm = app.querySelector('#name');
   nm.onchange = () => { const v = nm.value.trim().slice(0, 24); if (v) { localStorage.setItem('prompter:name', v); room.name = v; room.setPresence({ name: v }); } };
   app.querySelector('#edit').onclick = openEditor;
-  app.querySelector('#reset').onclick = () => { localStorage.removeItem(K('setup')); location.hash = room.code; route(); };
+  app.querySelector('#reset').onclick = () => { localStorage.removeItem(K('setup')); location.hash = room.rid; route(); };
   app.querySelector('#leave').onclick = () => { localStorage.removeItem(K('lastRoom')); location.hash = ''; };
+  app.querySelector('#closeroom').onclick = () => {
+    const s = room.st;
+    if (s.rec && s.rec.on) { toast('Hentikan rekaman dulu sebelum menutup ruangan.'); return; }
+    confirmSheet({
+      title: `Tutup ruangan ${room.code}?`,
+      body: 'Semua perangkat keluar. Naskah, pustaka naskah, daftar take, dan data sambungan di ruangan ini dihapus. Take yang sudah ada di HP dan Mac tetap aman.',
+      yes: 'Tutup ruangan', danger: true
+    }, async () => {
+      try { await room.sync.destroy(); } catch { toast('Ruangan belum bisa ditutup. Cek koneksi lalu coba lagi.'); return; }
+      localStorage.removeItem(K('lastRoom'));
+      if (room) { room.close(); room = null; }
+      location.hash = '';
+      toast('Ruangan ditutup.');
+    });
+  };
 }
 
 // ---------- Prompter ----------
@@ -871,6 +1010,6 @@ function renderRemote() {
 if (!location.hash) {
   const last = localStorage.getItem(K('lastRoom'));
   const s = getSetup();
-  if (last && C.validCode(last) && s) history.replaceState(null, '', `#${last}/${s.role}`);
+  if (last && C.validRid(last) && s) history.replaceState(null, '', `#${last}/${s.role}`);
 }
 route();
