@@ -639,7 +639,7 @@ export function renderStudio(room, ui) {
       <div class="group">
         <div class="setrow"><span>${icon('gauge')}Kecepatan</span><input type="range" min="60" max="260" step="5" value="${s.wpm}" data-wpm><b>${s.wpm}</b></div>
         <div class="setrow"><span>${icon('chevrons-up')}Mulai halus</span>${tog('smooth', o.smooth)}</div>
-        <div class="setrow"><span>${icon('square')}Berhenti di akhir</span>${tog('autoStop', o.autoStop)}</div>
+        <div class="setrow"><span>${icon('circle-stop')}Berhenti di akhir</span>${tog('autoStop', o.autoStop)}</div>
         <div class="setrow"><span>${icon('timer')}Hitung mundur</span>${segO('cd', [[0, 'Tanpa'], [3, '3'], [5, '5'], [10, '10']], s.cd, 'state')}</div>
         <div class="setrow"><span>${icon('wind')}Jeda napas saat rekam</span>${segO('breath', [[0, 'Tanpa'], [2, '2 dtk'], [3, '3 dtk'], [5, '5 dtk']], o.breath == null ? 3 : o.breath)}</div>
         <div class="setrow"><span>${icon('timer')}Rekam terus setelah baris terakhir</span>${segO('tail', [[2, '2 dtk'], [4, '4 dtk'], [6, '6 dtk']], o.tail == null ? 4 : o.tail)}</div>
