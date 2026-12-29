@@ -24,6 +24,11 @@ small{color:#808080}
 <p>Buka halaman ini di browser yang sama dengan yang dipakai merekam.</p>
 <div id="list"><p>Membaca penyimpanan…</p></div>
 
+<h2>Hapus semua take di HP ini</h2>
+<p>Menghapus semua take dan cadangan rekaman yang tersimpan di browser ini. Pengaturan kamera dan naskah tidak ikut terhapus. Tidak bisa dibatalkan.</p>
+<button id="wipe" class="s">Hapus semua take</button>
+<p id="wiped"></p>
+
 <h2>Di Mac: gabungkan bagian</h2>
 <p>Kalau take diunduh per bagian, pilih semua bagiannya di sini. Halaman ini menyambungnya jadi satu berkas.</p>
 <input type="file" id="pick" multiple accept="video/*,.mp4,.webm,.part">
@@ -120,6 +125,22 @@ small{color:#808080}
       });
   }).catch(function (e) { list.innerHTML = '<p class="bad">' + esc(e.message || e) + '</p>'; });
 
+  document.getElementById('wipe').onclick = function () {
+    if (!confirm('Hapus semua take dan cadangan rekaman di browser ini? Tidak bisa dibatalkan.')) return;
+    open().then(function (db) {
+      var st = ['takes', 'parts'].filter(function (n) { return db.objectStoreNames.contains(n); });
+      if (!st.length) return;
+      return new Promise(function (ok, no) {
+        var tx = db.transaction(st, 'readwrite');
+        st.forEach(function (n) { tx.objectStore(n).clear(); });
+        tx.oncomplete = ok; tx.onerror = function () { no(tx.error); };
+      });
+    }).then(function () {
+      try { localStorage.removeItem('prompter:busy'); localStorage.removeItem('prompter:boot'); } catch (e) {}
+      document.getElementById('wiped').textContent = 'Semua take di HP ini sudah dihapus.';
+      list.innerHTML = '<p>Tidak ada take tersimpan di browser ini.</p>';
+    }, function (e) { document.getElementById('wiped').textContent = 'Gagal menghapus: ' + (e && e.message || e); });
+  };
   document.getElementById('pick').onchange = function (e) {
     var fs = Array.prototype.slice.call(e.target.files).sort(function (a, b) { return a.name.localeCompare(b.name); });
     if (!fs.length) return;
