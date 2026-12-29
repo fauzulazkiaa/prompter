@@ -33,6 +33,7 @@ const all = async store => {
   });
 };
 export const putTake = t => op('takes', 'readwrite', s => s.put(t));
+export const getTake = id => op('takes', 'readonly', s => s.get(id));
 export const delTake = id => op('takes', 'readwrite', s => s.delete(id));
 export const allTakes = () => all('takes');
 export const putInbox = t => op('inbox', 'readwrite', s => s.put(t));

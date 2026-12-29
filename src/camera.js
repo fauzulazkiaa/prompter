@@ -119,6 +119,20 @@ export function renderCamera(room, ui) {
   });
   const $ = s => app.querySelector(s);
   const v = $('#v'), msg = $('#msg'), camEl = $('.cam');
+  function fitVideo() {
+    const r = camEl.getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight;
+    if (!vw || !vh || !r.width || !r.height) return;
+    const k = Math.max(r.width / vw, r.height / vh), w = Math.ceil(vw * k), h = Math.ceil(vh * k);
+    const st = { width: w + 'px', height: h + 'px', left: Math.round((r.width - w) / 2) + 'px', top: Math.round((r.height - h) / 2) + 'px', right: 'auto', bottom: 'auto' };
+    if (v.style.width !== st.width || v.style.height !== st.height || v.style.left !== st.left || v.style.top !== st.top) Object.assign(v.style, st);
+  }
+  // Ukuran asli stream di iOS baru benar setelah beberapa bingkai: cek beberapa kali di awal.
+  let fitT = null;
+  function fitBurst() { clearInterval(fitT); let n = 0; fitT = setInterval(() => { fitVideo(); if (++n > 24) clearInterval(fitT); }, 250); }
+  const onFit = () => { fitVideo(); fitBurst(); };
+  window.addEventListener('resize', onFit); window.addEventListener('orientationchange', onFit);
+  if (window.visualViewport) visualViewport.addEventListener('resize', onFit);
+  onCleanup(() => { clearInterval(fitT); window.removeEventListener('resize', onFit); window.removeEventListener('orientationchange', onFit); if (window.visualViewport) visualViewport.removeEventListener('resize', onFit); });
   const note = t => window.dispatchEvent(new CustomEvent('prompter-toast', { detail: t }));
 
   // Cegah Safari memperbesar atau memperkecil halaman saat layar dicubit.
@@ -262,18 +276,20 @@ export function renderCamera(room, ui) {
       if (best && best !== curId) { rearDev = best; setPref('rearDev', best); starting = false; return start({ noPick: true }); }
       if (best) { rearDev = best; setPref('rearDev', best); }
     }
-    v.srcObject = stream;
+    v.srcObject = null; v.srcObject = stream;
+    v.play && v.play().catch(() => {});
     // Cermin kamera depan dipasang di pembungkus, bukan di video: iOS salah menggambar
     // video kamera depan yang diberi transform (kotak mengecil di tengah).
     v.classList.toggle('selfie', facing === 'user');
     $('#vmir').classList.toggle('selfie', facing === 'user');
     showMsg('');
-    v.onplaying = () => setTimeout(unfreeze, 120);
-    // Ukuran stream berubah (ganti kamera, putar HP): paksa video digambar ulang memenuhi layar.
-    v.onresize = () => { v.style.width = '100.01%'; requestAnimationFrame(() => { v.style.width = ''; }); };
+    // Ukuran video dihitung dalam piksel dari layar, bukan persen: iOS kadang tetap menggambar
+    // ukuran lama (kotak mengecil) setelah ukuran stream berubah.
+    v.onresize = fitVideo; v.onloadedmetadata = fitVideo; v.onplaying = () => { fitVideo(); setTimeout(unfreeze, 120); };
+    fitBurst();
     setTimeout(unfreeze, 1500);
     room.camStream = stream; room.emit('camstream');
-    window.dispatchEvent(new Event('prompter-rescale'));
+    if (window.visualViewport && visualViewport.scale < 0.98) window.dispatchEvent(new Event('prompter-rescale'));
     const vt = stream.getVideoTracks()[0];
     caps = (vt && vt.getCapabilities) ? vt.getCapabilities() : {};
     $('#torch').hidden = !caps.torch;
@@ -612,8 +628,9 @@ export function renderCamera(room, ui) {
     rec.ondataavailable = e => {
       if (!e.data || !e.data.size) return;
       const i = partIdx++, data = e.data, meta = { ...curTake, type: (rec && rec.mimeType) || curTake.type };
+      chunks[i] = data;
       pendingPuts.push(S.putPart({ id: `${meta.id}:${String(i).padStart(6, '0')}`, take: meta.id, i, blob: data, meta, t: Date.now() })
-        .then(() => true, () => { chunks[i] = data; if (!partsFailed) { partsFailed = true; note('Penyimpanan HP menolak potongan rekaman. Take ini hanya ada di memori.'); } return false; }));
+        .then(() => true, () => { if (!partsFailed) { partsFailed = true; note('Penyimpanan HP menolak cadangan rekaman. Take ini tetap direkam, tapi jangan tutup halaman sebelum selesai.'); } return false; }));
     };
     rec.onstop = finish;
     rec.onerror = () => { note('Perekam berhenti karena kesalahan. Bagian yang sudah terekam disimpan.'); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {} };
@@ -666,12 +683,17 @@ export function renderCamera(room, ui) {
     const tk = curTake, nParts = partIdx, mem = chunks;
     rec = null; chunks = [];
     if (room.rtcLoad) room.rtcLoad(false);
-    await Promise.race([Promise.all(pendingPuts), new Promise(r => setTimeout(r, 8000))]);
-    let parts = [];
-    try { parts = (await S.allParts()).filter(p => p.take === tk.id); } catch {}
-    const byI = {}; parts.forEach(p => { byI[p.i] = p.blob; });
-    const list = []; for (let i = 0; i < nParts; i++) { const b = byI[i] || mem[i]; if (b) list.push(b); }
-    const blob = new Blob(list, { type });
+    // Rakit dari potongan di memori. Cadangan di penyimpanan HP hanya dipakai untuk potongan yang tidak ada di memori.
+    const list = []; let missing = 0;
+    for (let i = 0; i < nParts; i++) { if (mem[i]) list.push(mem[i]); else { list.push(null); missing++; } }
+    if (missing) {
+      await Promise.race([Promise.all(pendingPuts), new Promise(r => setTimeout(r, 8000))]);
+      let parts = [];
+      try { parts = (await S.allParts()).filter(p => p.take === tk.id); } catch {}
+      const byI = {}; parts.forEach(p => { byI[p.i] = p.blob; });
+      for (let i = 0; i < nParts; i++) if (!list[i] && byI[i]) list[i] = byI[i];
+    }
+    const blob = new Blob(list.filter(Boolean), { type });
     camEl.classList.remove('recording');
     setDark(false);
     resumeAudio();
@@ -688,12 +710,23 @@ export function renderCamera(room, ui) {
     if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
     const take = { id: tk.id, n: recN, scene: recScene, room: room.rid, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     let stored = true;
-    try { await S.putTake(take); S.delParts(tk.id).catch(() => {}); } catch { memTakes.unshift(take); stored = false; note('Take belum tersimpan di HP. Simpan ke Foto atau kirim ke Mac sebelum menutup halaman ini.'); }
+    try {
+      await S.putTake(take);
+      // Pastikan salinan di penyimpanan HP benar-benar bisa dibaca, dari awal sampai akhir berkas.
+      const back = await S.getTake(take.id);
+      if (!back || !back.blob || back.blob.size !== blob.size) throw new Error('size');
+      await back.blob.slice(0, 4096).arrayBuffer(); await back.blob.slice(Math.max(0, blob.size - 4096)).arrayBuffer();
+      S.delParts(tk.id).catch(() => {});
+      sessionTakes.unshift(take);
+    } catch {
+      memTakes.unshift(take); stored = false;
+      note('Take belum tersimpan di HP. Biarkan halaman ini terbuka sampai take terkirim ke Studio.');
+    }
     // Rapikan berkas (durasi lengkap, bisa dibuka Foto dan QuickTime) sebelum dikirim ke Mac.
     if (blob.size < TIDY_MAX && !rec) {
-      tidying = true;
+      tidying = true; busyMark('tidy', take.id);
       const t2 = await tidyFile(blob, type);
-      tidying = false;
+      tidying = false; busyClear();
       if (t2.ok) {
         take.blob = t2.blob; take.type = t2.type; take.size = t2.blob.size; take.tidy = true;
         take.name = take.name.replace(/\.(mp4|webm)$/, t2.type.includes('webm') ? '.webm' : '.mp4');
@@ -706,9 +739,26 @@ export function renderCamera(room, ui) {
     setTimeout(pump, 800);
   }
   // Merapikan butuh memori seukuran berkas. Batasi di HP; Mac merapikan sisanya saat menerima take.
-  const TIDY_MAX = Math.min(900e6, ((navigator.deviceMemory || 4) * 1e9) / 10, IOS ? 350e6 : 600e6);
+  const TIDY_MAX = Math.min(900e6, ((navigator.deviceMemory || 4) * 1e9) / 10, IOS ? 160e6 : 600e6);
+  // Unduh lewat browser HP membaca seluruh berkas ke memori. Di atas batas ini iPhone bisa memuat ulang halaman.
+  const DL_MAX = IOS ? 160e6 : Infinity;
+  // Tanda kerja berat yang sedang jalan. Bila halaman dimuat ulang di tengahnya, take itu tidak dicoba lagi dengan cara yang sama.
+  const BUSY = 'prompter:busy';
+  const busyMark = (op, id) => { try { localStorage.setItem(BUSY, JSON.stringify({ op, id, at: Date.now() })); } catch {} };
+  const busyClear = () => { try { localStorage.removeItem(BUSY); } catch {} };
   const memTakes = [];
-  const getTakes = async () => { let a = []; try { a = await S.allTakes(); } catch {} return [...memTakes, ...a]; };
+  // Mode aman: halaman Kamera tertutup sendiri tepat setelah dibuka. Take lama tidak dibaca dulu.
+  const BOOT = 'prompter:boot';
+  let safeBoot = false;
+  try { const b = JSON.parse(localStorage.getItem(BOOT) || 'null'); const n = b && Date.now() - (b.at || 0) < 90000 ? (b.n || 0) + 1 : 1; safeBoot = n >= 3; localStorage.setItem(BOOT, JSON.stringify({ n, at: Date.now() })); } catch {}
+  const bootOk = setTimeout(() => { try { localStorage.removeItem(BOOT); } catch {} }, 15000);
+  onCleanup(() => clearTimeout(bootOk));
+  const sessionTakes = [];
+  const getTakes = async () => {
+    if (safeBoot) return [...memTakes, ...sessionTakes];
+    let a = []; try { a = await S.allTakes(); } catch {} return [...memTakes, ...a];
+  };
+  if (safeBoot) setTimeout(() => note('Halaman Kamera sempat tertutup sendiri. Take lama tidak dibuka dulu supaya kamu bisa merekam. Take lama tetap tersimpan di HP.'), 2500);
 
   function makeThumb(blob) {
     return new Promise((res2, rej) => {
@@ -769,7 +819,20 @@ export function renderCamera(room, ui) {
       refreshThumb();
     }
   }
-  setTimeout(recoverParts, 2500);
+  if (!safeBoot) setTimeout(recoverParts, 2500);
+  // Halaman sempat dimuat ulang saat merapikan atau mengunduh take: tandai take itu supaya tidak mengulang.
+  (async () => {
+    let b = null; try { b = JSON.parse(localStorage.getItem(BUSY) || 'null'); } catch {}
+    busyClear();
+    if (!b || !b.id || Date.now() - (b.at || 0) > 30 * 60e3) return;
+    const t = (await getTakes()).find(x => x.id === b.id);
+    if (!t) return;
+    if (b.op === 'tidy') t.tidyFail = true; else t.dlFail = true;
+    try { await S.putTake(t); } catch {}
+    setTimeout(() => note(b.op === 'tidy'
+      ? `Halaman sempat dimuat ulang saat merapikan Take ${t.n}. Take-nya masih ada di HP. Berkasnya terlalu besar untuk dirapikan di HP ini, jadi Studio di Mac yang merapikannya.`
+      : `Halaman sempat dimuat ulang saat mengunduh Take ${t.n}. Take-nya masih ada di HP. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.`), 3000);
+  })();
   // Rotasi dan layar ditinggalkan saat merekam.
   let recOri = false, oriWarned = false;
   const landNow = () => window.matchMedia('(orientation: landscape)').matches;
@@ -788,11 +851,20 @@ export function renderCamera(room, ui) {
     const dc = Object.values(room.takeChannels || {}).find(d => d.readyState === 'open');
     if (!dc) return;
     const gone = n => (((room.takes || {})[n] || {}).del);
-    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob && !(x.room === room.rid && gone(x.n)));
+    const t = (await getTakes()).slice().reverse().find(x => !x.sent && x.blob && !((x.sendFail || 0) >= 3) && !(x.room === room.rid && gone(x.n)));
     if (!t) return;
+    // Pastikan berkasnya bisa dibaca sebelum dikirim. Bila tidak, jangan kirim ulang terus-menerus.
+    try {
+      const a = await t.blob.slice(0, 4096).arrayBuffer(), b = await t.blob.slice(Math.max(0, t.blob.size - 4096)).arrayBuffer();
+      if (!a.byteLength || !b.byteLength) throw new Error('read');
+    } catch {
+      t.sendFail = (t.sendFail || 0) + 1; try { await S.putTake(t); } catch {}
+      if (t.sendFail >= 3) note(`Take ${t.n} tidak bisa dibaca di HP ini, jadi tidak bisa dikirim ke Studio.`);
+      setTimeout(pump, 2000 * t.sendFail); return;
+    }
     sending = true; sring.hidden = false; sring.style.setProperty('--p', 0);
     try {
-      await sendTake(dc, t, { name: t.name, mime: t.type, n: t.n, scene: t.scene, dur: t.dur, at: t.at, by: room.name, tidy: !!t.tidy }, p => sring.style.setProperty('--p', p.toFixed(3)), () => !!rec || beginning);
+      await sendTake(dc, t, { name: t.name, mime: t.type, n: t.n, scene: t.scene, dur: t.dur, at: t.at, by: room.name, tidy: !!t.tidy, room: t.room }, p => sring.style.setProperty('--p', p.toFixed(3)), () => !!rec || beginning);
       t.sent = true;
       try { await S.putTake(t); } catch {}
       room.sync.update('takes', { [`${t.n}/sent`]: true });
@@ -818,7 +890,7 @@ export function renderCamera(room, ui) {
       if (n) { refreshThumb(); readHealth(); }
     } finally { pruning = false; }
   }
-  onCleanup(room.sub('takes', prune)); setTimeout(prune, 1500);
+  onCleanup(room.sub('takes', prune)); if (!safeBoot) setTimeout(prune, 1500);
   onCleanup(room.sub('takechan', () => setTimeout(pump, 500)));
   onCleanup(room.sub('opts', () => setTimeout(pump, 500)));
 
@@ -827,24 +899,32 @@ export function renderCamera(room, ui) {
     if (t.tidy || !t.blob) return t;
     if (t.blob.size >= TIDY_MAX) { t.tidyFail = true; return t; }
     if (rec) return t;
+    busyMark('tidy', t.id);
     const r = await tidyFile(t.blob, t.type);
+    busyClear();
     if (r.ok) { t.blob = r.blob; t.type = r.type; t.size = r.blob.size; t.tidy = true; t.name = t.name.replace(/\.(mp4|webm)$/, r.type.includes('webm') ? '.webm' : '.mp4'); try { await S.putTake(t); } catch {} }
     else t.tidyFail = true;
     return t;
   }
   const CRIOS = /CriOS/.test(navigator.userAgent);
   function downloadTake(t) {
+    if (t.dlFail || (t.size || t.blob.size) > DL_MAX) {
+      note(`Take ${t.n} terlalu besar untuk diunduh di browser HP ini. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.`);
+      return false;
+    }
+    busyMark('dl', t.id); setTimeout(busyClear, 20000);
     const u = URL.createObjectURL(t.blob);
     const a = document.createElement('a'); a.href = u; a.download = t.name; a.rel = 'noopener';
     document.body.appendChild(a); a.click(); a.remove();
     // Berkas besar butuh waktu dibaca; jangan cabut alamatnya terlalu cepat.
     setTimeout(() => URL.revokeObjectURL(u), 180000);
     note(CRIOS ? 'Berkas diunduh. Buka menu Chrome > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.' : 'Berkas diunduh. Buka app File > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.');
+    return true;
   }
   // Simpan ke Foto lewat lembar Bagikan (pilih Simpan Video). Bila browser menolak, sarankan Unduh.
   async function saveTake(t, how = 'share') {
     const type = (t.type || 'video/mp4').split(';')[0];
-    if (how === 'dl') { downloadTake(t); t.saved = true; try { await S.putTake(t); } catch {} return true; }
+    if (how === 'dl') { if (!downloadTake(t)) return false; t.saved = true; try { await S.putTake(t); } catch {} return true; }
     const file = new File([t.blob], t.name, { type });
     let can = false;
     try { can = !!navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })); } catch {}
@@ -863,12 +943,14 @@ export function renderCamera(room, ui) {
     if (rec) return;
     const w = document.createElement('div');
     w.className = 'modal dark';
-    w.innerHTML = `<div class="sheet gallery"><div class="grabber"></div><div class="sheet-h"><span></span><b>Take</b><button class="ibtn round" data-x aria-label="Tutup">${icon('x')}</button></div><div id="glist"></div><p class="muted small center" id="gusage"></p></div>`;
+    w.innerHTML = `<div class="sheet gallery"><div class="grabber"></div><div class="sheet-h"><span></span><b>Take</b><button class="ibtn round" data-x aria-label="Tutup">${icon('x')}</button></div><div id="glist"></div>${safeBoot ? '<p class="center"><button class="btn sm" id="gold">Tampilkan take lama</button></p><p class="muted small center">Take lama disembunyikan karena halaman sempat tertutup sendiri.</p>' : ''}<p class="muted small center" id="gusage"></p></div>`;
     document.body.appendChild(w);
     const close = () => { w.classList.add('closing'); setTimeout(() => w.remove(), 200); refreshThumb(); };
     w.querySelector('[data-x]').onclick = close;
     w.addEventListener('click', e => { if (e.target === w) close(); });
     const list = w.querySelector('#glist');
+    const gold = w.querySelector('#gold');
+    if (gold) gold.onclick = () => { safeBoot = false; gold.parentElement.nextElementSibling.remove(); gold.parentElement.remove(); render(); refreshThumb(); };
     const render = async () => {
       const takes = await getTakes();
       list.innerHTML = takes.length ? takes.map((t, i) => `<div class="gitem">
@@ -892,7 +974,7 @@ export function renderCamera(room, ui) {
       });
       list.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
         const t = takes[+b.dataset.dl];
-        if (!t.tidy && !t.tidyFail) {
+        if (!t.tidy && !t.tidyFail && !t.dlFail && (t.size || 0) <= DL_MAX) {
           b.disabled = true; b.innerHTML = '<i class="spin"></i>';
           await tidyTake(t);
           b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>Unduh</span>`;
@@ -921,6 +1003,7 @@ export function renderCamera(room, ui) {
     document.body.appendChild(w);
     const close = () => { w.querySelector('video').pause(); w.remove(); URL.revokeObjectURL(u); };
     w.querySelector('[data-x]').onclick = close;
+    w.querySelector('video').onerror = () => { close(); note(`Take ${t.n} tidak bisa diputar di HP ini. Coba kirim ke Studio di Mac.`); };
   }
 
   // ---------- Teks kecil di layar kamera ----------

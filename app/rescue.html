@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prompter · Selamatkan take</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0a0a0a;color:#ececec;font:16px/1.5 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding:20px max(20px,env(safe-area-inset-left)) 60px}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:17px;margin:28px 0 8px}
+p{color:#a6a6a6;margin:6px 0}
+.t{border:1px solid #2a2a2a;border-radius:6px;padding:14px;margin:12px 0;background:#121212}
+.t b{color:#fff}.ok{color:#34c759}.bad{color:#ff453a}
+button{font:600 15px/1 inherit;font-family:inherit;padding:12px 14px;border-radius:4px;border:0;background:#ececec;color:#000;margin:8px 8px 0 0}
+button.s{background:#2a2a2a;color:#ececec}
+small{color:#808080}
+#log{white-space:pre-wrap;font:12px/1.5 ui-monospace,Menlo,monospace;color:#808080;margin-top:20px}
+</style>
+</head>
+<body>
+<h1>Selamatkan take</h1>
+<p>Halaman ini hanya membaca take yang tersimpan di browser HP ini. Kamera tidak dibuka, dan tidak ada yang dihapus.</p>
+<p>Buka halaman ini di browser yang sama dengan yang dipakai merekam.</p>
+<div id="list"><p>Membaca penyimpanan…</p></div>
+
+<h2>Di Mac: gabungkan bagian</h2>
+<p>Kalau take diunduh per bagian, pilih semua bagiannya di sini. Halaman ini menyambungnya jadi satu berkas.</p>
+<input type="file" id="pick" multiple accept="video/*,.mp4,.webm,.part">
+<div id="joined"></div>
+<div id="log"></div>
+<script>
+(function () {
+  var PIECE = 40 * 1024 * 1024;
+  var list = document.getElementById('list'), logEl = document.getElementById('log');
+  function log(t) { logEl.textContent += t + '\n'; }
+  function mb(n) { return (n / 1048576).toFixed(n < 1e7 ? 1 : 0) + ' MB'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function open() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open('prompter');
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { no(r.error); };
+      r.onupgradeneeded = function () { r.transaction.abort(); no(new Error('Belum ada penyimpanan Prompter di browser ini.')); };
+    });
+  }
+  // Baca satu per satu dengan cursor, supaya tidak memuat semuanya sekaligus.
+  function each(db, store, fn) {
+    return new Promise(function (ok, no) {
+      if (!db.objectStoreNames.contains(store)) return ok();
+      var q = db.transaction(store).objectStore(store).openCursor();
+      q.onsuccess = function () { var c = q.result; if (!c) return ok(); fn(c.value); c.continue(); };
+      q.onerror = function () { no(q.error); };
+    });
+  }
+  function readable(blob) {
+    if (!blob || !blob.size) return Promise.resolve(false);
+    var a = blob.slice(0, 1024), b = blob.slice(Math.max(0, blob.size - 1024));
+    return Promise.all([a.arrayBuffer(), b.arrayBuffer()]).then(function (x) { return x[0].byteLength > 0 && x[1].byteLength > 0; }, function () { return false; });
+  }
+  function save(blob, name) {
+    var u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+  }
+  function card(item) {
+    var d = document.createElement('div'); d.className = 't';
+    var n = Math.ceil(item.blob.size / PIECE);
+    d.innerHTML = '<b>' + esc(item.label) + '</b><br><small>' + esc(item.when) + ' · ' + mb(item.blob.size) + '</small><br>' +
+      (item.ok ? '<span class="ok">Berkas terbaca</span>' : '<span class="bad">Berkas tidak bisa dibaca di browser ini</span>') +
+      '<div class="act"></div>';
+    var act = d.querySelector('.act');
+    if (item.ok) {
+      if (n <= 1) {
+        var b1 = document.createElement('button'); b1.textContent = 'Unduh'; b1.onclick = function () { save(item.blob, item.name); log('Diunduh: ' + item.name); }; act.appendChild(b1);
+      } else {
+        var p = document.createElement('p'); p.textContent = 'Unduh ' + n + ' bagian satu per satu. Tunggu tiap bagian selesai sebelum mengetuk bagian berikutnya.'; act.appendChild(p);
+        for (var i = 0; i < n; i++) (function (i) {
+          var b = document.createElement('button'); b.className = 's'; b.textContent = 'Bagian ' + (i + 1);
+          b.onclick = function () {
+            var nm = item.name.replace(/\.(mp4|webm)$/, '') + '.bagian' + String(i + 1).padStart(2, '0') + '.part';
+            save(item.blob.slice(i * PIECE, Math.min(item.blob.size, (i + 1) * PIECE)), nm);
+            b.textContent = 'Bagian ' + (i + 1) + ' ✓'; log('Diunduh: ' + nm);
+          };
+          act.appendChild(b);
+        })(i);
+      }
+      if (navigator.share && n <= 3) {
+        var bs = document.createElement('button'); bs.className = 's'; bs.textContent = 'Simpan ke Foto';
+        bs.onclick = function () {
+          var f = new File([item.blob], item.name, { type: (item.type || 'video/mp4').split(';')[0] });
+          navigator.share({ files: [f] }).then(function () { log('Dibagikan: ' + item.name); }, function (e) { log('Bagikan gagal: ' + (e && e.name)); });
+        };
+        act.appendChild(bs);
+      }
+    }
+    list.appendChild(d);
+  }
+  open().then(function (db) {
+    var takes = [], parts = {};
+    return each(db, 'takes', function (t) { takes.push(t); })
+      .then(function () { return each(db, 'parts', function (p) { if (p.take === '__test') return; (parts[p.take] = parts[p.take] || []).push(p); }); })
+      .then(function () {
+        list.innerHTML = '';
+        var jobs = [];
+        takes.sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (t) {
+          if (!t.blob) return;
+          jobs.push(readable(t.blob).then(function (ok) {
+            card({ label: 'Take ' + t.n + (t.sent ? ' · sudah di Studio' : ''), when: new Date(t.at).toLocaleString('id-ID'), blob: t.blob, name: t.name || ('take-' + t.n + '.mp4'), type: t.type, ok: ok });
+          }));
+        });
+        Object.keys(parts).forEach(function (id) {
+          var ps = parts[id].sort(function (a, b) { return a.i - b.i; }), m = ps[0].meta || {};
+          var blob = new Blob(ps.map(function (p) { return p.blob; }), { type: m.type || 'video/mp4' });
+          jobs.push(readable(blob).then(function (ok) {
+            card({ label: 'Cadangan rekaman Take ' + (m.n || '?') + ' (' + ps.length + ' potongan)', when: new Date(m.at || ps[0].t).toLocaleString('id-ID'), blob: blob, name: 'T' + (m.n || 0) + '-cadangan.' + ((m.type || '').indexOf('webm') >= 0 ? 'webm' : 'mp4'), type: m.type, ok: ok });
+          }));
+        });
+        return Promise.all(jobs).then(function () { if (!list.children.length) list.innerHTML = '<p>Tidak ada take tersimpan di browser ini.</p>'; });
+      });
+  }).catch(function (e) { list.innerHTML = '<p class="bad">' + esc(e.message || e) + '</p>'; });
+
+  document.getElementById('pick').onchange = function (e) {
+    var fs = Array.prototype.slice.call(e.target.files).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    if (!fs.length) return;
+    var name = fs[0].name.replace(/\.bagian\d+\.part$/, '') + '.mp4';
+    var blob = new Blob(fs, { type: 'video/mp4' });
+    var j = document.getElementById('joined');
+    j.innerHTML = '<p>' + fs.length + ' bagian, ' + mb(blob.size) + '. Urutan: ' + fs.map(function (f) { return esc(f.name); }).join(', ') + '</p>';
+    var b = document.createElement('button'); b.textContent = 'Unduh ' + name; b.onclick = function () { save(blob, name); };
+    j.appendChild(b);
+  };
+})();
+</script>
+</body>
+</html>

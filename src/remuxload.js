@@ -11,7 +11,9 @@ const load = () => p || (p = new Promise((ok, no) => {
 export async function tidyFile(blob, type) {
   try {
     const R = await load();
-    const out = await R.remux(blob, type);
+    // Berkas rusak bisa membuat perapian tidak pernah selesai. Batasi waktunya, lalu pakai berkas asli.
+    const limit = 30000 + (blob.size / 4e6) * 1000;
+    const out = await Promise.race([R.remux(blob, type), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), limit))]);
     return out.blob.size > 1000 ? { ...out, ok: true } : { blob, type, ok: false };
   } catch { return { blob, type, ok: false }; }
 }

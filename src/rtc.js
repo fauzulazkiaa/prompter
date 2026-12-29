@@ -99,6 +99,7 @@ export async function sendTake(dc, t, meta, onProg, paused = () => false) {
     while (paused()) { await new Promise(r => setTimeout(r, 500)); if (dc.readyState !== 'open') throw new Error('closed'); }
     if (dc.bufferedAmount > (8 << 20)) await new Promise(r => dc.addEventListener('bufferedamountlow', r, { once: true }));
     const ab = await t.blob.slice(off, off + CHUNK).arrayBuffer();
+    if (!ab.byteLength) throw new Error('read');
     dc.send(ab);
     off += ab.byteLength;
     onProg && onProg(off / size);
@@ -108,8 +109,11 @@ export async function sendTake(dc, t, meta, onProg, paused = () => false) {
   await new Promise((res, rej) => {
     if (okSeen) return res();
     okRes = res;
-    to = setTimeout(() => rej(new Error('timeout')), 120000 + Math.min(600000, size / 2e5));
+    to = setTimeout(() => rej(new Error('timeout')), 120000 + Math.min(600000, size / 1e5));
   });
+  } catch (err) {
+    try { if (dc.readyState === 'open') dc.send(JSON.stringify({ type: 'abort', id: t.id })); } catch {}
+    throw err;
   } finally { clearTimeout(to); dc.removeEventListener('message', h); }
 }
 
@@ -132,10 +136,12 @@ export function createViewer(room, { onTake, onProgress, preview = false } = {})
   const receive = (camId, dc) => {
     dc.binaryType = 'arraybuffer';
     let cur = null;
+    dc.onclose = () => { if (cur && onProgress) onProgress(camId, cur.meta, null); cur = null; };
     dc.onmessage = async e => {
       if (typeof e.data === 'string') {
         let m; try { m = JSON.parse(e.data); } catch { return; }
-        if (m.type === 'take') { cur = { meta: m, parts: [], got: 0 }; onProgress && onProgress(camId, m, 0); }
+        if (m.type === 'take') { if (cur && onProgress) onProgress(camId, cur.meta, null); cur = { meta: m, parts: [], got: 0 }; onProgress && onProgress(camId, m, 0); }
+        else if (m.type === 'abort' && cur && cur.meta.id === m.id) { const meta = cur.meta; cur = null; onProgress && onProgress(camId, meta, null); }
         else if (m.type === 'end' && cur && cur.meta.id === m.id) {
           const meta = cur.meta, blob = new Blob(cur.parts, { type: meta.mime || 'video/mp4' });
           cur = null;

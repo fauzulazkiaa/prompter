@@ -249,17 +249,27 @@ export function renderStudio(room, ui) {
   const recv = {};
   let dirHandle = null;
   const onTake = async (camId, meta, blob) => {
-    if (((room.takes || {})[meta.n] || {}).del) return; // take sudah dihapus di Studio
-    if (!meta.tidy) {
-      // Berkas langsung dari perekam browser: rapikan supaya bisa diputar di QuickTime dan Finder.
-      const r = await tidyFile(blob, meta.mime);
-      if (r.ok) { blob = r.blob; meta = { ...meta, mime: r.type, name: meta.name.replace(/\.(mp4|webm)$/, r.type.includes('webm') ? '.webm' : '.mp4') }; }
-    }
-    const item = { id: meta.id, name: meta.name, n: meta.n, scene: meta.scene, dur: meta.dur, at: meta.at, by: meta.by, size: blob.size, type: meta.mime, blob, got: Date.now() };
-    try { await S.putInbox(item); } catch { memInbox.unshift(item); }
-    if (dirHandle) await writeToFolder(item).catch(() => {});
+    // Take sudah dihapus di Studio (hanya untuk ruangan ini).
+    if ((!meta.room || meta.room === room.rid) && ((room.takes || {})[meta.n] || {}).del) return;
+    // Simpan berkas aslinya dulu supaya HP langsung tahu take sudah sampai. Perapian jalan sesudahnya.
+    const item = { id: meta.id, name: meta.name, n: meta.n, scene: meta.scene, dur: meta.dur, at: meta.at, by: meta.by, size: blob.size, type: meta.mime, blob, got: Date.now(), room: meta.room || room.rid };
+    let inMem = false;
+    try { await S.putInbox(item); } catch { memInbox.unshift(item); inMem = true; }
     toast(`Take ${meta.n} dari ${meta.by || 'kamera'} masuk`);
     drawTakes();
+    (async () => {
+      if (!meta.tidy) {
+        // Berkas langsung dari perekam browser: rapikan supaya bisa diputar di QuickTime dan Finder.
+        const r = await tidyFile(blob, meta.mime);
+        if (r.ok) {
+          item.blob = r.blob; item.type = r.type; item.size = r.blob.size; item.tidy = true;
+          item.name = meta.name.replace(/\.(mp4|webm)$/, r.type.includes('webm') ? '.webm' : '.mp4');
+          if (!inMem) { try { await S.putInbox(item); } catch {} }
+        }
+      }
+      if (dirHandle) await writeToFolder(item).catch(() => {});
+      drawTakes();
+    })();
   };
   const onProgress = (camId, meta, p) => { if (p == null) delete recv[meta.id]; else recv[meta.id] = { ...meta, p, camId }; drawRecv(); };
   const memInbox = [];
@@ -549,8 +559,13 @@ export function renderStudio(room, ui) {
     if (takesBusy) return;
     const box = $('#pane-takes');
     if (box.contains(document.activeElement) && document.activeElement.matches('input')) return;
-    const meta = Object.values(room.takes || {}).filter(t => t && !t.del).sort((a, b) => b.n - a.n);
+    let meta = Object.values(room.takes || {}).filter(t => t && !t.del).sort((a, b) => b.n - a.n);
     const inbox = await getInbox();
+    // Berkas yang sudah di Mac tapi tidak punya baris di daftar ruangan (take dipulihkan, ruangan lain): tetap tampilkan.
+    const known = new Set(meta.map(t => t.n));
+    const orphan = [];
+    inbox.forEach(f => { if (!known.has(f.n)) { known.add(f.n); orphan.push({ n: f.n, dur: f.dur, at: f.at, scene: f.scene ?? -1, orphan: true }); } });
+    meta = [...meta, ...orphan].sort((a, b) => (b.at || 0) - (a.at || 0));
     const s = room.st;
     const live = s.rec && s.rec.on ? `<div class="take live">${icon('circle-dot')}<span>${s.rec.scene >= 0 ? C.sceneLabel(s.rec.scene) + ' · ' : ''}Take ${s.rec.n} sedang direkam</span></div>` : '';
     const fsOK = 'showDirectoryPicker' in window;
@@ -572,7 +587,16 @@ export function renderStudio(room, ui) {
     drawRecv();
     box.querySelectorAll('[data-good]').forEach(b => b.onclick = () => ui.markGood(+b.dataset.good));
     box.querySelectorAll('[data-note]').forEach(i => i.onchange = () => room.sync.update('takes', { [`${i.dataset.note}/note`]: i.value.slice(0, 200) }));
-    box.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { const f = inbox.find(x => x.id === b.dataset.dl); if (!f) return; const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); });
+    box.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
+      // Baca ulang dari penyimpanan: salinan di daftar bisa sudah basi.
+      const fresh = (await getInbox()).find(x => x.id === b.dataset.dl) || inbox.find(x => x.id === b.dataset.dl);
+      if (!fresh || !fresh.blob) { toast('Berkas take ini tidak ditemukan di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.'); return; }
+      try { await fresh.blob.slice(0, 16).arrayBuffer(); } catch { toast('Berkas take ini tidak bisa dibaca di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.'); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(fresh.blob); a.download = fresh.name; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 300000);
+      toast(`${fresh.name} diunduh ke folder Unduhan`);
+    });
     box.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const f = inbox.find(x => x.id === b.dataset.play); if (f) playFile(f); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => askDelete(+b.dataset.del, inbox.filter(f => f.n === +b.dataset.del)));
     const pd = box.querySelector('#pickdir');
@@ -623,6 +647,7 @@ export function renderStudio(room, ui) {
     const close = () => { w.querySelector('video').pause(); w.remove(); URL.revokeObjectURL(u); };
     w.querySelector('[data-x]').onclick = close;
     w.addEventListener('click', e => { if (e.target === w) close(); });
+    w.querySelector('video').onerror = () => { close(); toast('Take ini tidak bisa diputar di browser. Unduh berkasnya, lalu buka di QuickTime atau VLC.'); };
   }
   drawTakes(); onCleanup(room.sub('takes', drawTakes)); onCleanup(room.sub('state', () => { const r = room.st.rec || {}; if (r.on !== takesBusy) drawTakes(); }));
 
