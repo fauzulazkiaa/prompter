@@ -1,5 +1,6 @@
 // Monitor Studio: LUT 3D, false color, zebra, focus peaking (WebGL2) dan skop (histogram, waveform).
 // Semua hanya untuk pratinjau di Studio. Rekaman di HP tidak berubah.
+import { tr } from './i18n.js';
 
 const VS = `#version 300 es
 in vec2 p; out vec2 uv;
@@ -42,11 +43,11 @@ void main(){
 const sCurve = x => x < 0.5 ? 0.5 * Math.pow(2 * x, 1.35) : 1 - 0.5 * Math.pow(2 - 2 * x, 1.35);
 const cl = x => Math.min(1, Math.max(0, x));
 export const BUILTIN = {
-  kontras: ['Kontras', (r, g, b) => [sCurve(r), sCurve(g), sCurve(b)]],
-  hangat: ['Hangat', (r, g, b) => [cl(r * 1.06 + 0.02), cl(g * 1.01), cl(b * 0.9)]],
-  dingin: ['Dingin', (r, g, b) => [cl(r * 0.92), cl(g * 1.0), cl(b * 1.08 + 0.02)]],
+  kontras: [tr('Kontras'), (r, g, b) => [sCurve(r), sCurve(g), sCurve(b)]],
+  hangat: [tr('Hangat'), (r, g, b) => [cl(r * 1.06 + 0.02), cl(g * 1.01), cl(b * 0.9)]],
+  dingin: [tr('Dingin'), (r, g, b) => [cl(r * 0.92), cl(g * 1.0), cl(b * 1.08 + 0.02)]],
   film: ['Film', (r, g, b) => { const y = 0.2126 * r + 0.7152 * g + 0.0722 * b; const k = sCurve(y) - y; return [cl(0.04 + r * 0.94 + k + (y > 0.5 ? 0.03 : -0.01)), cl(0.04 + g * 0.94 + k), cl(0.06 + b * 0.92 + k + (y < 0.5 ? 0.03 : -0.02))]; }],
-  bw: ['Hitam putih', (r, g, b) => { const y = sCurve(0.2126 * r + 0.7152 * g + 0.0722 * b); return [y, y, y]; }]
+  bw: [tr('Hitam putih'), (r, g, b) => { const y = sCurve(0.2126 * r + 0.7152 * g + 0.0722 * b); return [y, y, y]; }]
 };
 export function genLut(fn, N = 25) {
   const d = new Float32Array(N * N * N * 3);
@@ -72,7 +73,7 @@ export function parseCube(text) {
     const p = line.split(/\s+/).map(Number);
     if (p.length >= 3 && p.every(x => !isNaN(x))) vals.push(p[0], p[1], p[2]);
   }
-  if (!N || N < 2 || N > 129 || vals.length !== N * N * N * 3) throw new Error('Bukan LUT 3D .cube yang valid');
+  if (!N || N < 2 || N > 129 || vals.length !== N * N * N * 3) throw new Error(tr('Bukan LUT 3D .cube yang valid'));
   const d = new Float32Array(vals);
   if (dmin.some(x => x !== 0) || dmax.some(x => x !== 1)) for (let i = 0; i < d.length; i++) d[i] = (d[i] - dmin[i % 3]) / ((dmax[i % 3] - dmin[i % 3]) || 1);
   return { N, data: d };

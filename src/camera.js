@@ -4,6 +4,7 @@ import * as C from './core.js';
 import { startCameraShare, sendTake } from './rtc.js';
 import * as S from './store.js';
 import { tidyFile } from './remuxload.js';
+import { tr, LOCALE } from './i18n.js';
 
 const RES = { '720': [1280, 720], '1080': [1920, 1080], '2160': [3840, 2160] };
 const RES_LABEL = { '720': '720p', '1080': '1080p', '2160': '4K' };
@@ -74,37 +75,37 @@ export function renderCamera(room, ui) {
     <div class="tally"></div>
     <div class="slate" id="slate" hidden></div>
     <div class="cam-msg" id="msg" hidden></div>
-    <div class="cam-dark" id="dark" hidden><i></i><small id="dhint">Merekam. Ketuk untuk melihat layar.</small></div>
+    <div class="cam-dark" id="dark" hidden><i></i><small id="dhint">${tr('Merekam. Ketuk untuk melihat layar.')}</small></div>
     <div class="cam-top">
-      <button class="chip hide-rec" data-nav="pilih" aria-label="Ganti peran">${icon('video')}<span>${C.esc(room.code)}</span></button>
+      <button class="chip hide-rec" data-nav="pilih" aria-label="${tr('Ganti peran')}">${icon('video')}<span>${C.esc(room.code)}</span></button>
       <span class="conn hide-rec" data-conn></span>
       <span class="rec-time" id="rtime">00:00</span>
       <span class="spacer"></span>
-      <span class="badge-sm" id="disarm" title="Tidak ikut merekam" hidden>${icon('video-off')}</span>
-      <button class="ibtn glass round" id="darkb" aria-label="Layar gelap saat merekam">${icon('eye-off')}</button>
-      <span class="meter" title="Level suara">${icon('mic')}<span class="mbar"><i id="lvl"></i></span></span>
-      <button class="ibtn glass round hide-rec" id="set" aria-label="Pengaturan kamera">${icon('settings-2')}</button>
+      <span class="badge-sm" id="disarm" title="${tr('Tidak ikut merekam')}" hidden>${icon('video-off')}</span>
+      <button class="ibtn glass round" id="darkb" aria-label="${tr('Layar gelap saat merekam')}">${icon('eye-off')}</button>
+      <span class="meter" title="${tr('Level suara')}">${icon('mic')}<span class="mbar"><i id="lvl"></i></span></span>
+      <button class="ibtn glass round hide-rec" id="set" aria-label="${tr('Pengaturan kamera')}">${icon('settings-2')}</button>
     </div>
     <div class="cam-tools hide-rec">
       <button class="tool fmt" id="fmt" aria-label="Format"></button>
       <button class="tool" id="gridb" aria-label="Grid">${icon('grid-3x3')}</button>
-      <button class="tool" id="frameb" aria-label="Bingkai">${icon('crop')}<small id="frlab"></small></button>
+      <button class="tool" id="frameb" aria-label="${tr('Bingkai')}">${icon('crop')}<small id="frlab"></small></button>
       <button class="tool" id="levelb" aria-label="Level">${icon('ruler')}</button>
-      <button class="tool" id="textb" aria-label="Teks di layar">${icon('scroll-text')}</button>
-      <button class="tool" id="torch" hidden aria-label="Lampu">${icon('flashlight')}</button>
-      <button class="tool" id="darkt" aria-label="Layar gelap saat merekam">${icon('eye-off')}</button>
+      <button class="tool" id="textb" aria-label="${tr('Teks di layar')}">${icon('scroll-text')}</button>
+      <button class="tool" id="torch" hidden aria-label="${tr('Lampu')}">${icon('flashlight')}</button>
+      <button class="tool" id="darkt" aria-label="${tr('Layar gelap saat merekam')}">${icon('eye-off')}</button>
     </div>
     <div class="zoom-pop" id="zpop" hidden></div>
-    <div class="exp" id="exp" hidden>${icon('sun')}<input type="range" id="expr" aria-label="Eksposur"></div>
+    <div class="exp" id="exp" hidden>${icon('sun')}<input type="range" id="expr" aria-label="${tr('Eksposur')}"></div>
     <div class="cam-bottom">
       <div class="zoombar" id="zbar" hidden>
         <div class="lenses" id="lenses"></div>
         <div class="zdial" id="zdial" hidden><input type="range" id="zr" min="0" max="1000" aria-label="Zoom"></div>
       </div>
       <div class="shutter-row">
-        <button class="thumb hide-rec" id="gal" aria-label="Galeri take"><img id="gimg" alt="">${icon('images')}<span id="gcount"></span><i class="sendring" id="sring" hidden></i></button>
-        <button class="recbtn" id="rec" aria-label="Rekam"><i></i></button>
-        <button class="roundbtn hide-rec" id="flip" aria-label="Ganti kamera">${icon('switch-camera')}</button>
+        <button class="thumb hide-rec" id="gal" aria-label="${tr('Galeri take')}"><img id="gimg" alt="">${icon('images')}<span id="gcount"></span><i class="sendring" id="sring" hidden></i></button>
+        <button class="recbtn" id="rec" aria-label="${tr('Rekam')}"><i></i></button>
+        <button class="roundbtn hide-rec" id="flip" aria-label="${tr('Ganti kamera')}">${icon('switch-camera')}</button>
       </div>
     </div>
   </div>`;
@@ -115,7 +116,7 @@ export function renderCamera(room, ui) {
   let storeOk = null;
   S.selfTest().then(() => { storeOk = true; }, () => {
     storeOk = false; presence();
-    note('HP ini tidak bisa menyimpan take (mode Privat atau memori penuh). Take hanya ada di memori: jangan tutup halaman sampai take terkirim ke Mac.');
+    note(tr('HP ini tidak bisa menyimpan take (mode Privat atau memori penuh). Take hanya ada di memori: jangan tutup halaman sampai take terkirim ke Mac.'));
   });
   const $ = s => app.querySelector(s);
   const v = $('#v'), msg = $('#msg'), camEl = $('.cam');
@@ -187,7 +188,7 @@ export function renderCamera(room, ui) {
     try { const e = await navigator.storage.estimate(); if (e && e.quota) h.free = Math.max(0, e.quota - (e.usage || 0)); } catch {}
     try { if (navigator.getBattery) { const b = await navigator.getBattery(); h.batt = Math.round(b.level * 100); h.chg = !!b.charging; } } catch {}
     const at = stream && stream.getAudioTracks()[0];
-    h.mic = at ? (at.label || 'Mikrofon') : '';
+    h.mic = at ? (at.label || tr('Mikrofon')) : '';
     h.ext = isExtMic(h.mic);
     if (lastNoAudio) h.noAudio = true;
     health = h; presence();
@@ -228,7 +229,7 @@ export function renderCamera(room, ui) {
   function watchAudio() {
     const at = stream && stream.getAudioTracks()[0];
     if (!at) return;
-    const lost = () => { if (stream && stream.getAudioTracks()[0] !== at) return; if (rec) { restartAfterRec = true; note('Suara mic terputus. Cek receiver mic.'); } else onDev(); };
+    const lost = () => { if (stream && stream.getAudioTracks()[0] !== at) return; if (rec) { restartAfterRec = true; note(tr('Suara mic terputus. Cek receiver mic.')); } else onDev(); };
     at.addEventListener('ended', lost);
   }
   async function freshAudio() {
@@ -265,7 +266,7 @@ export function renderCamera(room, ui) {
         if (facing === 'environment') { rearDev = ''; setPref('rearDev', ''); }
       } catch {
         starting = false; unfreeze();
-        showMsg('Izinkan akses kamera dan mikrofon', 'Coba lagi');
+        showMsg(tr('Izinkan akses kamera dan mikrofon'), tr('Coba lagi'));
         presence(); return;
       }
     }
@@ -512,12 +513,12 @@ export function renderCamera(room, ui) {
     if (levelOn) { levelOn = false; window.removeEventListener('devicemotion', motionH); cancelAnimationFrame(lvRaf); updChips(); return; }
     let ok = true;
     try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) ok = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch { ok = false; }
-    if (!ok) { note('Izinkan akses gerak dan orientasi untuk level'); return; }
+    if (!ok) { note(tr('Izinkan akses gerak dan orientasi untuk level')); return; }
     levelOn = true; g = null; gotMotion = false;
     motionH = onMotion;
     window.addEventListener('devicemotion', motionH);
     lvTick();
-    setTimeout(() => { if (levelOn && !gotMotion) note('Sensor kemiringan tidak terbaca di perangkat ini'); }, 2500);
+    setTimeout(() => { if (levelOn && !gotMotion) note(tr('Sensor kemiringan tidak terbaca di perangkat ini')); }, 2500);
     updChips();
   };
   onCleanup(() => { if (motionH) window.removeEventListener('devicemotion', motionH); cancelAnimationFrame(lvRaf); });
@@ -527,7 +528,7 @@ export function renderCamera(room, ui) {
   // ---------- Tes mic: rekam 3 detik suara saja, lalu ukur yang benar-benar tersimpan ----------
   async function testMic() {
     const at = stream && stream.getAudioTracks()[0];
-    if (!at) return { saved: 0, live: 0, err: 'Kamera belum mendapat mic. Izinkan akses mikrofon lalu coba lagi.' };
+    if (!at) return { saved: 0, live: 0, err: tr('Kamera belum mendapat mic. Izinkan akses mikrofon lalu coba lagi.') };
     const label = at.label;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
@@ -555,7 +556,7 @@ export function renderCamera(room, ui) {
       return { saved, live, label, sr: set.sampleRate || dec.sampleRate, ch: set.channelCount || dec.numberOfChannels };
     } catch {
       clearInterval(tick);
-      return { saved: 0, live, label, err: live >= 0.01 ? `Mic ${label || ''} terdengar, tapi browser gagal menyimpan suaranya. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.` : 'Tes mic gagal dijalankan di browser ini.' };
+      return { saved: 0, live, label, err: live >= 0.01 ? tr('Mic {0} terdengar, tapi browser gagal menyimpan suaranya. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.', label || '') : tr('Tes mic gagal dijalankan di browser ini.') };
     }
   }
 
@@ -569,16 +570,16 @@ export function renderCamera(room, ui) {
     w.className = 'modal dark';
     w.innerHTML = `<div class="sheet">
       <div class="grabber"></div>
-      <div class="sheet-h"><span></span><b>Kamera</b><button class="ibtn round" data-x aria-label="Selesai">${icon('check')}</button></div>
-      <p class="muted small center">${set.width || '?'}×${set.height || '?'} · ${Math.round(set.frameRate || 0)} fps${health.free ? ` · sisa ${(health.free / 1e9).toFixed(1)} GB` : ''}</p>
+      <div class="sheet-h"><span></span><b>${tr('Kamera')}</b><button class="ibtn round" data-x aria-label="${tr('Selesai')}">${icon('check')}</button></div>
+      <p class="muted small center">${set.width || '?'}×${set.height || '?'} · ${Math.round(set.frameRate || 0)} fps${health.free ? ` ${tr('· sisa {0} GB', (health.free / 1e9).toFixed(1))}` : ''}</p>
       <div class="group">
-        <div class="setrow"><span>${icon('aperture')}Resolusi</span><div class="seg">${['720', '1080', '2160'].map(r => `<button data-res="${r}" class="${r === res ? 'on' : ''}">${RES_LABEL[r]}</button>`).join('')}</div></div>
+        <div class="setrow"><span>${icon('aperture')}${tr('Resolusi')}</span><div class="seg">${['720', '1080', '2160'].map(r => `<button data-res="${r}" class="${r === res ? 'on' : ''}">${RES_LABEL[r]}</button>`).join('')}</div></div>
         <div class="setrow"><span>${icon('gauge')}FPS</span><div class="seg">${[24, 30, 60].map(f => `<button data-fps="${f}" class="${f === fps ? 'on' : ''}">${f}</button>`).join('')}</div></div>
-        ${caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature ? `<label class="setrow"><span>${icon('thermometer')}White balance</span><select id="wb"><option value="auto">Otomatis</option>${[3200, 4000, 5000, 5600, 6500].filter(k => k >= caps.colorTemperature.min && k <= caps.colorTemperature.max).map(k => `<option value="${k}" ${String(k) === pref('wb', 'auto') ? 'selected' : ''}>${k}K</option>`).join('')}</select></label>` : ''}
-        <label class="setrow"><span>${icon('mic')}Mikrofon</span><select id="mic"><option value="">Bawaan sistem</option>${mics.map(m => `<option value="${C.esc(m.deviceId)}" ${m.deviceId === micId ? 'selected' : ''}>${C.esc(m.label || 'Mikrofon')}</option>`).join('')}</select></label>
-        <div class="setrow"><span>${icon('mic')}Tes mic</span><button class="pillbtn" id="mictest">Rekam 3 detik</button></div>
-        <div class="setrow"><span>${icon('eye-off')}Layar gelap saat merekam</span><button class="switch ${darkRec ? 'on' : ''}" id="darkrec" role="switch" aria-checked="${darkRec}"></button></div>
-        <p class="muted small" id="mictres">Cek apakah suara mic benar-benar ikut tersimpan.</p>
+        ${caps.whiteBalanceMode && caps.whiteBalanceMode.includes('manual') && caps.colorTemperature ? `<label class="setrow"><span>${icon('thermometer')}White balance</span><select id="wb"><option value="auto">${tr('Otomatis')}</option>${[3200, 4000, 5000, 5600, 6500].filter(k => k >= caps.colorTemperature.min && k <= caps.colorTemperature.max).map(k => `<option value="${k}" ${String(k) === pref('wb', 'auto') ? 'selected' : ''}>${k}K</option>`).join('')}</select></label>` : ''}
+        <label class="setrow"><span>${icon('mic')}${tr('Mikrofon')}</span><select id="mic"><option value="">${tr('Bawaan sistem')}</option>${mics.map(m => `<option value="${C.esc(m.deviceId)}" ${m.deviceId === micId ? 'selected' : ''}>${C.esc(m.label || tr('Mikrofon'))}</option>`).join('')}</select></label>
+        <div class="setrow"><span>${icon('mic')}${tr('Tes mic')}</span><button class="pillbtn" id="mictest">${tr('Rekam 3 detik')}</button></div>
+        <div class="setrow"><span>${icon('eye-off')}${tr('Layar gelap saat merekam')}</span><button class="switch ${darkRec ? 'on' : ''}" id="darkrec" role="switch" aria-checked="${darkRec}"></button></div>
+        <p class="muted small" id="mictres">${tr('Cek apakah suara mic benar-benar ikut tersimpan.')}</p>
       </div>
     </div>`;
     document.body.appendChild(w);
@@ -591,13 +592,13 @@ export function renderCamera(room, ui) {
       const btn = e.currentTarget, out = w.querySelector('#mictres');
       btn.disabled = true;
       if (changed) { changed = false; await start({ noPick: true }); }
-      out.textContent = 'Bicara sekarang…';
+      out.textContent = tr('Bicara sekarang…');
       const r = await testMic();
       const name = r.label || 'mic';
       out.textContent = r.err ? r.err
-        : r.saved >= 0.01 ? `Suara masuk dan tersimpan dari ${name} tanpa pemrosesan (puncak ${Math.min(100, Math.round(r.saved * 100))}%${r.sr ? `, ${Math.round(r.sr / 1000)} kHz` : ''}${r.ch ? `, ${r.ch === 1 ? 'mono' : 'stereo'}` : ''}).`
-        : r.live >= 0.01 ? `Mic ${name} terdengar, tapi suaranya tidak ikut tersimpan. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.`
-        : `Tidak ada suara dari ${name}. Cek receiver menyala dan terhubung ke transmitter, lalu tes ulang.`;
+        : r.saved >= 0.01 ? `${tr('Suara masuk dan tersimpan dari {0} tanpa pemrosesan (puncak {1}%{2}{3}).', name, Math.min(100, Math.round(r.saved * 100)), r.sr ? `, ${Math.round(r.sr / 1000)} kHz` : '', r.ch ? `, ${r.ch === 1 ? 'mono' : 'stereo'}` : '')}`
+        : r.live >= 0.01 ? tr('Mic {0} terdengar, tapi suaranya tidak ikut tersimpan. Cabut lalu pasang lagi receiver-nya, kemudian tes ulang.', name)
+        : tr('Tidak ada suara dari {0}. Cek receiver menyala dan terhubung ke transmitter, lalu tes ulang.', name);
       lastNoAudio = r.saved < 0.01; readHealth();
       btn.disabled = false;
     };
@@ -610,19 +611,19 @@ export function renderCamera(room, ui) {
 
   // ---------- Rekaman ----------
   async function begin(n, scene) {
-    if (mime === null) { showMsg('Browser ini tidak bisa merekam video'); return; }
-    if (!stream) { showMsg('Kamera belum terbuka. Take tidak terekam.', 'Buka kamera'); return; }
+    if (mime === null) { showMsg(tr('Browser ini tidak bisa merekam video')); return; }
+    if (!stream) { showMsg(tr('Kamera belum terbuka. Take tidak terekam.'), tr('Buka kamera')); return; }
     if (beginning) return;
     beginning = true;
     try { await freshAudio(); } finally { beginning = false; }
     if (rec) return;
-    { const at = stream.getAudioTracks()[0]; if (!at || at.readyState !== 'live') { note('Mic tidak terbaca. Take ini akan tanpa suara. Cek receiver mic.'); lastNoAudio = true; readHealth(); } }
+    { const at = stream.getAudioTracks()[0]; if (!at || at.readyState !== 'live') { note(tr('Mic tidak terbaca. Take ini akan tanpa suara. Cek receiver mic.')); lastNoAudio = true; readHealth(); } }
     chunks = []; partIdx = 0; pendingPuts = []; partsFailed = false;
     curTake = { id: `${Date.now()}-${n}-${room.id}`, n, scene: scene == null ? -1 : scene, room: room.rid, at: room.sync.now(), type: mime || '' };
     const ropt = { mimeType: mime || undefined, videoBitsPerSecond: BITRATE[res] * (fps >= 50 ? 1.5 : 1) };
     if (!SAFARI) ropt.audioBitsPerSecond = 192000;
     try { rec = new MediaRecorder(stream, ropt); }
-    catch { try { rec = new MediaRecorder(stream); } catch { showMsg('Perekam tidak bisa dimulai.'); return; } }
+    catch { try { rec = new MediaRecorder(stream); } catch { showMsg(tr('Perekam tidak bisa dimulai.')); return; } }
     recN = n; recScene = scene == null ? -1 : scene; recStart = room.sync.now();
     // Tiap potongan langsung ditulis ke penyimpanan HP. Di memori hanya bila penyimpanan menolak.
     rec.ondataavailable = e => {
@@ -630,14 +631,14 @@ export function renderCamera(room, ui) {
       const i = partIdx++, data = e.data, meta = { ...curTake, type: (rec && rec.mimeType) || curTake.type };
       chunks[i] = data;
       pendingPuts.push(S.putPart({ id: `${meta.id}:${String(i).padStart(6, '0')}`, take: meta.id, i, blob: data, meta, t: Date.now() })
-        .then(() => true, () => { if (!partsFailed) { partsFailed = true; note('Penyimpanan HP menolak cadangan rekaman. Take ini tetap direkam, tapi jangan tutup halaman sebelum selesai.'); } return false; }));
+        .then(() => true, () => { if (!partsFailed) { partsFailed = true; note(tr('Penyimpanan HP menolak cadangan rekaman. Take ini tetap direkam, tapi jangan tutup halaman sebelum selesai.')); } return false; }));
     };
     rec.onstop = finish;
-    rec.onerror = () => { note('Perekam berhenti karena kesalahan. Bagian yang sudah terekam disimpan.'); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {} };
+    rec.onerror = () => { note(tr('Perekam berhenti karena kesalahan. Bagian yang sudah terekam disimpan.')); try { if (rec && rec.state !== 'inactive') rec.stop(); } catch {} };
     recOri = landNow();
     oriWarned = false;
     const vt = stream.getVideoTracks()[0];
-    if (vt) vt.addEventListener('ended', () => { if (rec && rec.state !== 'inactive') { note('Kamera terputus di tengah take. Bagian yang sudah terekam disimpan.'); rec.stop(); } }, { once: true });
+    if (vt) vt.addEventListener('ended', () => { if (rec && rec.state !== 'inactive') { note(tr('Kamera terputus di tengah take. Bagian yang sudah terekam disimpan.')); rec.stop(); } }, { once: true });
     rec.start(1000);
     if (room.rtcLoad) room.rtcLoad(true);
     camEl.classList.add('recording');
@@ -658,11 +659,11 @@ export function renderCamera(room, ui) {
   function setDarkRec(on) {
     darkRec = !!on; setPref('darkRec', darkRec ? '1' : '0');
     if (!darkRec) setDark(false); else if (rec) setDark(true);
-    ['#darkb', '#darkt'].forEach(q => { const b = $(q); b.classList.toggle('on', darkRec); b.innerHTML = icon(darkRec ? 'eye-off' : 'eye'); b.setAttribute('aria-label', darkRec ? 'Layar gelap saat merekam: nyala' : 'Layar gelap saat merekam: mati'); });
+    ['#darkb', '#darkt'].forEach(q => { const b = $(q); b.classList.toggle('on', darkRec); b.innerHTML = icon(darkRec ? 'eye-off' : 'eye'); b.setAttribute('aria-label', darkRec ? tr('Layar gelap saat merekam: nyala') : tr('Layar gelap saat merekam: mati')); });
     presence();
   }
   ['#darkb', '#darkt'].forEach(q => { const b = $(q); b.classList.toggle('on', darkRec); b.innerHTML = icon(darkRec ? 'eye-off' : 'eye');
-    b.onclick = e => { e.stopPropagation(); setDarkRec(!darkRec); note(darkRec ? 'Layar gelap saat merekam: nyala' : 'Layar gelap saat merekam: mati'); }; });
+    b.onclick = e => { e.stopPropagation(); setDarkRec(!darkRec); note(darkRec ? tr('Layar gelap saat merekam: nyala') : tr('Layar gelap saat merekam: mati')); }; });
   darkEl.addEventListener('pointerdown', e => {
     e.stopPropagation(); e.preventDefault();
     darkEl.hidden = true;
@@ -672,7 +673,7 @@ export function renderCamera(room, ui) {
   function showSlate() {
     const s = $('#slate');
     const sc = recScene >= 0 && room.parsed.scenes[recScene] ? room.parsed.scenes[recScene].title : '';
-    s.innerHTML = `<div class="slate-in">${icon('clapperboard')}<div class="slate-n">${recScene >= 0 ? `<b>${C.sceneLabel(recScene)}</b>` : ''}<b>T${recN}</b></div>${sc ? `<div class="slate-s">${C.esc(sc)}</div>` : ''}<div class="slate-d">${C.esc(room.name)} · ${new Date().toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div>`;
+    s.innerHTML = `<div class="slate-in">${icon('clapperboard')}<div class="slate-n">${recScene >= 0 ? `<b>${C.sceneLabel(recScene)}</b>` : ''}<b>T${recN}</b></div>${sc ? `<div class="slate-s">${C.esc(sc)}</div>` : ''}<div class="slate-d">${C.esc(room.name)} · ${new Date().toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div>`;
     s.hidden = false; s.classList.remove('out');
     clearTimeout(s._t); s._t = setTimeout(() => { s.classList.add('out'); setTimeout(() => { s.hidden = true; }, 400); }, 1600);
   }
@@ -701,12 +702,12 @@ export function renderCamera(room, ui) {
     const d = new Date();
     const p = n => String(n).padStart(2, '0');
     const sc = recScene >= 0 ? `${C.sceneLabel(recScene)}-` : '';
-    const who = (room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12);
+    const who = (room.name || tr('kamera')).replace(/[^a-z0-9]+/gi, '').slice(0, 12);
     const name = `${sc}T${p(recN)}-${who}-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
     const thumb = await makeThumb(blob).catch(() => '');
     const audioOk = await hasAudioTrack(blob);
     lastNoAudio = !audioOk;
-    if (!audioOk) note('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.');
+    if (!audioOk) note(tr('Take ini tersimpan tanpa suara. Buka Pengaturan kamera lalu tekan Tes mic.'));
     if (restartAfterRec) { restartAfterRec = false; setTimeout(() => start({ noPick: true }), 300); }
     const take = { id: tk.id, n: recN, scene: recScene, room: room.rid, at: recStart, dur, type, name, size: blob.size, blob, thumb, saved: false, sent: false };
     let stored = true;
@@ -720,7 +721,7 @@ export function renderCamera(room, ui) {
       sessionTakes.unshift(take);
     } catch {
       memTakes.unshift(take); stored = false;
-      note('Take belum tersimpan di HP. Biarkan halaman ini terbuka sampai take terkirim ke Studio.');
+      note(tr('Take belum tersimpan di HP. Biarkan halaman ini terbuka sampai take terkirim ke Studio.'));
     }
     // Rapikan berkas (durasi lengkap, bisa dibuka Foto dan QuickTime) sebelum dikirim ke Mac.
     if (blob.size < TIDY_MAX && !rec) {
@@ -758,7 +759,7 @@ export function renderCamera(room, ui) {
     if (safeBoot) return [...memTakes, ...sessionTakes];
     let a = []; try { a = await S.allTakes(); } catch {} return [...memTakes, ...a];
   };
-  if (safeBoot) setTimeout(() => note('Halaman Kamera sempat tertutup sendiri. Take lama tidak dibuka dulu supaya kamu bisa merekam. Take lama tetap tersimpan di HP.'), 2500);
+  if (safeBoot) setTimeout(() => note(tr('Halaman Kamera sempat tertutup sendiri. Take lama tidak dibuka dulu supaya kamu bisa merekam. Take lama tetap tersimpan di HP.')), 2500);
 
   function makeThumb(blob) {
     return new Promise((res2, rej) => {
@@ -812,10 +813,10 @@ export function renderCamera(room, ui) {
       const blob = new Blob(ps.map(p => p.blob), { type });
       const ext = type.includes('mp4') ? 'mp4' : 'webm';
       const pz = x => String(x).padStart(2, '0');
-      const take = { id, n: m.n || 0, scene: m.scene ?? -1, room: m.room || room.rid, at: m.at || ps[0].t, dur: Math.max(1000, ps[ps.length - 1].t - (m.at || ps[0].t)), type, name: `T${pz(m.n || 0)}-dipulihkan-${(room.name || 'kamera').replace(/[^a-z0-9]+/gi, '').slice(0, 12)}.${ext}`, size: blob.size, blob, thumb: '', saved: false, sent: false, recovered: true };
+      const take = { id, n: m.n || 0, scene: m.scene ?? -1, room: m.room || room.rid, at: m.at || ps[0].t, dur: Math.max(1000, ps[ps.length - 1].t - (m.at || ps[0].t)), type, name: `T${pz(m.n || 0)}-${tr('dipulihkan')}-${(room.name || tr('kamera')).replace(/[^a-z0-9]+/gi, '').slice(0, 12)}.${ext}`, size: blob.size, blob, thumb: '', saved: false, sent: false, recovered: true };
       try { await S.putTake(take); await S.delParts(id); } catch { continue; }
       if (take.room === room.rid) room.sync.update('takes', { [`${take.n}/n`]: take.n, [`${take.n}/dur`]: take.dur, [`${take.n}/at`]: take.at, [`${take.n}/by`]: room.name, [`${take.n}/size`]: blob.size, [`${take.n}/scene`]: take.scene, [`${take.n}/recovered`]: true });
-      note(`Take ${take.n} yang terputus berhasil dipulihkan.`);
+      note(tr('Take {0} yang terputus berhasil dipulihkan.', take.n));
       refreshThumb();
     }
   }
@@ -830,19 +831,19 @@ export function renderCamera(room, ui) {
     if (b.op === 'tidy') t.tidyFail = true; else t.dlFail = true;
     try { await S.putTake(t); } catch {}
     setTimeout(() => note(b.op === 'tidy'
-      ? `Halaman sempat dimuat ulang saat merapikan Take ${t.n}. Take-nya masih ada di HP. Berkasnya terlalu besar untuk dirapikan di HP ini, jadi Studio di Mac yang merapikannya.`
-      : `Halaman sempat dimuat ulang saat mengunduh Take ${t.n}. Take-nya masih ada di HP. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.`), 3000);
+      ? tr('Halaman sempat dimuat ulang saat merapikan Take {0}. Take-nya masih ada di HP. Berkasnya terlalu besar untuk dirapikan di HP ini, jadi Studio di Mac yang merapikannya.', t.n)
+      : tr('Halaman sempat dimuat ulang saat mengunduh Take {0}. Take-nya masih ada di HP. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.', t.n)), 3000);
   })();
   // Rotasi dan layar ditinggalkan saat merekam.
   let recOri = false, oriWarned = false;
   const landNow = () => window.matchMedia('(orientation: landscape)').matches;
-  const onOri = () => { if (rec && !oriWarned && landNow() !== recOri) { oriWarned = true; note('Jangan putar HP saat merekam. Arah video bisa berubah di tengah take.'); } };
+  const onOri = () => { if (rec && !oriWarned && landNow() !== recOri) { oriWarned = true; note(tr('Jangan putar HP saat merekam. Arah video bisa berubah di tengah take.')); } };
   window.addEventListener('resize', onOri); onCleanup(() => window.removeEventListener('resize', onOri));
   const onVis = () => {
     if (document.visibilityState !== 'visible') return;
     const vt = stream && stream.getVideoTracks()[0];
     const dead = !vt || vt.readyState === 'ended' || vt.muted;
-    if (rec && dead && rec.state !== 'inactive') { note('Rekaman terhenti karena halaman Kamera ditinggalkan. Bagian yang sudah terekam disimpan.'); rec.stop(); }
+    if (rec && dead && rec.state !== 'inactive') { note(tr('Rekaman terhenti karena halaman Kamera ditinggalkan. Bagian yang sudah terekam disimpan.')); rec.stop(); }
     else if (!rec && dead && !starting) start({ noPick: true });
   };
   document.addEventListener('visibilitychange', onVis); onCleanup(() => document.removeEventListener('visibilitychange', onVis));
@@ -859,7 +860,7 @@ export function renderCamera(room, ui) {
       if (!a.byteLength || !b.byteLength) throw new Error('read');
     } catch {
       t.sendFail = (t.sendFail || 0) + 1; try { await S.putTake(t); } catch {}
-      if (t.sendFail >= 3) note(`Take ${t.n} tidak bisa dibaca di HP ini, jadi tidak bisa dikirim ke Studio.`);
+      if (t.sendFail >= 3) note(tr('Take {0} tidak bisa dibaca di HP ini, jadi tidak bisa dikirim ke Studio.', t.n));
       setTimeout(pump, 2000 * t.sendFail); return;
     }
     sending = true; sring.hidden = false; sring.style.setProperty('--p', 0);
@@ -909,7 +910,7 @@ export function renderCamera(room, ui) {
   const CRIOS = /CriOS/.test(navigator.userAgent);
   function downloadTake(t) {
     if (t.dlFail || (t.size || t.blob.size) > DL_MAX) {
-      note(`Take ${t.n} terlalu besar untuk diunduh di browser HP ini. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.`);
+      note(tr('Take {0} terlalu besar untuk diunduh di browser HP ini. Ketuk Simpan untuk menyimpannya ke Foto, atau unduh dari tab Take di Studio.', t.n));
       return false;
     }
     busyMark('dl', t.id); setTimeout(busyClear, 20000);
@@ -918,7 +919,7 @@ export function renderCamera(room, ui) {
     document.body.appendChild(a); a.click(); a.remove();
     // Berkas besar butuh waktu dibaca; jangan cabut alamatnya terlalu cepat.
     setTimeout(() => URL.revokeObjectURL(u), 180000);
-    note(CRIOS ? 'Berkas diunduh. Buka menu Chrome > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.' : 'Berkas diunduh. Buka app File > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.');
+    note(CRIOS ? tr('Berkas diunduh. Buka menu Chrome > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.') : tr('Berkas diunduh. Buka app File > Unduhan, ketuk berkasnya, lalu Bagikan > Simpan Video.'));
     return true;
   }
   // Simpan ke Foto lewat lembar Bagikan (pilih Simpan Video). Bila browser menolak, sarankan Unduh.
@@ -928,13 +929,13 @@ export function renderCamera(room, ui) {
     const file = new File([t.blob], t.name, { type });
     let can = false;
     try { can = !!navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] })); } catch {}
-    if (!can) { note('Browser ini tidak bisa membuka lembar Bagikan untuk video. Ketuk Unduh.'); return false; }
+    if (!can) { note(tr('Browser ini tidak bisa membuka lembar Bagikan untuk video. Ketuk Unduh.')); return false; }
     try {
       await navigator.share({ files: [file] });
       t.saved = true; try { await S.putTake(t); } catch {}
       return true;
     } catch (e) {
-      if (!e || e.name !== 'AbortError') note(`Lembar Bagikan gagal${e && e.name ? ` (${e.name})` : ''}. Ketuk Unduh untuk menyimpan berkasnya.`);
+      if (!e || e.name !== 'AbortError') note(`${tr('Lembar Bagikan gagal{0}. Ketuk Unduh untuk menyimpan berkasnya.', e && e.name ? ` (${e.name})` : '')}`);
       return false;
     }
   }
@@ -943,7 +944,7 @@ export function renderCamera(room, ui) {
     if (rec) return;
     const w = document.createElement('div');
     w.className = 'modal dark';
-    w.innerHTML = `<div class="sheet gallery"><div class="grabber"></div><div class="sheet-h"><span></span><b>Take</b><button class="ibtn round" data-x aria-label="Tutup">${icon('x')}</button></div><div id="glist"></div>${safeBoot ? '<p class="center"><button class="btn sm" id="gold">Tampilkan take lama</button></p><p class="muted small center">Take lama disembunyikan karena halaman sempat tertutup sendiri.</p>' : ''}<p class="muted small center" id="gusage"></p></div>`;
+    w.innerHTML = `<div class="sheet gallery"><div class="grabber"></div><div class="sheet-h"><span></span><b>${tr('Take')}</b><button class="ibtn round" data-x aria-label="${tr('Tutup')}">${icon('x')}</button></div><div id="glist"></div>${safeBoot ? `<p class="center"><button class="btn sm" id="gold">${tr('Tampilkan take lama')}</button></p><p class="muted small center">${tr('Take lama disembunyikan karena halaman sempat tertutup sendiri.')}</p>` : ''}<p class="muted small center" id="gusage"></p></div>`;
     document.body.appendChild(w);
     const close = () => { w.classList.add('closing'); setTimeout(() => w.remove(), 200); refreshThumb(); };
     w.querySelector('[data-x]').onclick = close;
@@ -954,19 +955,19 @@ export function renderCamera(room, ui) {
     const render = async () => {
       const takes = await getTakes();
       list.innerHTML = takes.length ? takes.map((t, i) => `<div class="gitem">
-        <button class="gthumb" data-play="${i}" aria-label="Putar">${t.thumb ? `<img src="${t.thumb}" alt="">` : ''}<span>${icon('play')}</span></button>
-        <div class="ginfo"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${(t.size / 1e6).toFixed(t.size < 1e7 ? 1 : 0)} MB · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
-        <span class="gflags">${t.sent ? `<span class="flag ok">${icon('monitor-check')}Studio</span>` : ''}${t.saved ? `<span class="flag ok">${icon('check')}Foto</span>` : ''}</span>
-        <div class="gact"><button class="ibtn ${t.saved ? 'on' : 'primary'}" data-save="${i}" aria-label="Simpan ke Foto" title="Simpan ke Foto">${icon(t.saved ? 'check' : 'share')}</button><button class="ibtn" data-dl="${i}" aria-label="Unduh berkas" title="Unduh berkas">${icon('download')}</button><button class="ibtn" data-del="${i}" aria-label="Hapus" title="Hapus">${icon('trash-2')}</button></div></div></div>`).join('')
-        : `<div class="empty">${icon('images')}<span>Belum ada take</span></div>`;
+        <button class="gthumb" data-play="${i}" aria-label="${tr('Putar')}">${t.thumb ? `<img src="${t.thumb}" alt="">` : ''}<span>${icon('play')}</span></button>
+        <div class="ginfo"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}${tr('Take {0}', t.n)}</b><span class="muted small">${C.fmtDur(t.dur)} · ${(t.size / 1e6).toFixed(t.size < 1e7 ? 1 : 0)} MB · ${new Date(t.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}</span>
+        <span class="gflags">${t.sent ? `<span class="flag ok">${icon('monitor-check')}Studio</span>` : ''}${t.saved ? `<span class="flag ok">${icon('check')}${tr('Foto')}</span>` : ''}</span>
+        <div class="gact"><button class="ibtn ${t.saved ? 'on' : 'primary'}" data-save="${i}" aria-label="${tr('Simpan ke Foto')}" title="${tr('Simpan ke Foto')}">${icon(t.saved ? 'check' : 'share')}</button><button class="ibtn" data-dl="${i}" aria-label="${tr('Unduh berkas')}" title="${tr('Unduh berkas')}">${icon('download')}</button><button class="ibtn" data-del="${i}" aria-label="${tr('Hapus')}" title="${tr('Hapus')}">${icon('trash-2')}</button></div></div></div>`).join('')
+        : `<div class="empty">${icon('images')}<span>${tr('Belum ada take')}</span></div>`;
       list.querySelectorAll('[data-play]').forEach(b => b.onclick = () => play(takes[+b.dataset.play]));
       list.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
         const t = takes[+b.dataset.save];
         if (!t.tidy && !t.tidyFail) {
           b.disabled = true; b.innerHTML = '<i class="spin"></i>';
           await tidyTake(t);
-          b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>Simpan</span>`;
-          note('Take siap. Ketuk Simpan sekali lagi.');
+          b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>${tr('Simpan')}</span>`;
+          note(tr('Take siap. Ketuk Simpan sekali lagi.'));
           b.onclick = async () => { b.disabled = true; await saveTake(t); render(); };
           return;
         }
@@ -977,8 +978,8 @@ export function renderCamera(room, ui) {
         if (!t.tidy && !t.tidyFail && !t.dlFail && (t.size || 0) <= DL_MAX) {
           b.disabled = true; b.innerHTML = '<i class="spin"></i>';
           await tidyTake(t);
-          b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>Unduh</span>`;
-          note('Berkas siap. Ketuk Unduh sekali lagi.');
+          b.disabled = false; b.classList.add('ready'); b.innerHTML = `${icon('download')}<span>${tr('Unduh')}</span>`;
+          note(tr('Berkas siap. Ketuk Unduh sekali lagi.'));
           b.onclick = async () => { await saveTake(t, 'dl'); render(); };
           return;
         }
@@ -986,7 +987,7 @@ export function renderCamera(room, ui) {
       });
       list.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
         const t = takes[+b.dataset.del];
-        if (!confirm(`Hapus take ${t.n} dari HP ini?${t.saved || t.sent ? '' : ' Take ini belum disimpan ke Foto atau Studio.'}`)) return;
+        if (!confirm(`${tr('Hapus take {0} dari HP ini?', t.n)}${t.saved || t.sent ? '' : (' ' + tr('Take ini belum disimpan ke Foto atau Studio.'))}`)) return;
         const mi = memTakes.indexOf(t); if (mi >= 0) memTakes.splice(mi, 1); else await S.delTake(t.id).catch(() => {});
         render();
       });
@@ -999,11 +1000,11 @@ export function renderCamera(room, ui) {
     const u = URL.createObjectURL(t.blob);
     const w = document.createElement('div');
     w.className = 'modal player';
-    w.innerHTML = `<div class="playwrap"><video src="${u}" controls playsinline autoplay></video><button class="ibtn glass round" data-x aria-label="Tutup">${icon('x')}</button></div>`;
+    w.innerHTML = `<div class="playwrap"><video src="${u}" controls playsinline autoplay></video><button class="ibtn glass round" data-x aria-label="${tr('Tutup')}">${icon('x')}</button></div>`;
     document.body.appendChild(w);
     const close = () => { w.querySelector('video').pause(); w.remove(); URL.revokeObjectURL(u); };
     w.querySelector('[data-x]').onclick = close;
-    w.querySelector('video').onerror = () => { close(); note(`Take ${t.n} tidak bisa diputar di HP ini. Coba kirim ke Studio di Mac.`); };
+    w.querySelector('video').onerror = () => { close(); note(tr('Take {0} tidak bisa diputar di HP ini. Coba kirim ke Studio di Mac.', t.n)); };
   }
 
   // ---------- Teks kecil di layar kamera ----------
@@ -1086,6 +1087,6 @@ export function renderCamera(room, ui) {
     try { audioCtx && audioCtx.close(); } catch {}
     room.setPresence({ cam: null });
   });
-  window.onbeforeunload = () => rec ? 'Sedang merekam.' : undefined;
+  window.onbeforeunload = () => rec ? tr('Sedang merekam.') : undefined;
   onCleanup(() => { window.onbeforeunload = null; });
 }

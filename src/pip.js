@@ -1,6 +1,7 @@
 // Jendela kecil gambar langsung dari HP Kamera di layar Prompter.
 // Hanya pratinjau (tanpa jalur take), redup saat merekam, posisinya bisa digeser ke dekat lensa.
 import { createViewer } from './rtc.js';
+import { tr } from './i18n.js';
 
 const KEY = 'prompter:pip';
 const POS = ['tc', 'tr', 'br', 'bl', 'tl'];
@@ -16,12 +17,12 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
   el.className = 'pip';
   el.innerHTML = `
     <div class="pipmir"><video muted playsinline autoplay></video></div>
-    <div class="pip-wait">${icon('video')}<span>Menyambung…</span></div>
-    <button class="pip-name" data-p="cam" aria-label="Ganti kamera"></button>
+    <div class="pip-wait">${icon('video')}<span>${tr('Menyambung…')}</span></div>
+    <button class="pip-name" data-p="cam" aria-label="${tr('Ganti kamera')}"></button>
     <div class="pip-bar">
-      <button data-p="move" aria-label="Pindahkan">${icon('move')}</button>
-      <button data-p="size" aria-label="Ubah ukuran">${icon('maximize-2')}</button>
-      <button data-p="hide" aria-label="Sembunyikan">${icon('eye-off')}</button>
+      <button data-p="move" aria-label="${tr('Pindahkan')}">${icon('move')}</button>
+      <button data-p="size" aria-label="${tr('Ubah ukuran')}">${icon('maximize-2')}</button>
+      <button data-p="hide" aria-label="${tr('Sembunyikan')}">${icon('eye-off')}</button>
     </div>`;
   host.appendChild(el);
   const video = el.querySelector('video'), wait = el.querySelector('.pip-wait'), name = el.querySelector('.pip-name');
@@ -62,14 +63,14 @@ export function mountPip(room, host, toggleBtn, { icon, onCleanup }) {
       watching = id;
       video.srcObject = null; wait.hidden = false;
       clearTimeout(failT);
-      const msg = wait.querySelector('span'); msg.textContent = 'Menyambung…';
-      const fail = () => { wait.hidden = false; msg.textContent = 'Gambar belum masuk. Coba sambungkan kedua HP ke Wi‑Fi yang sama.'; };
+      const msg = wait.querySelector('span'); msg.textContent = tr('Menyambung…');
+      const fail = () => { wait.hidden = false; msg.textContent = tr('Gambar belum masuk. Coba sambungkan kedua HP ke Wi‑Fi yang sama.'); };
       if (id) {
         failT = setTimeout(() => { if (!video.srcObject) fail(); }, 12000);
         viewer.watch(id, s => { clearTimeout(failT); video.srcObject = s; video.play().catch(() => {}); wait.hidden = true; }, st => { if (st === 'failed' || st === 'disconnected') fail(); });
       }
     }
-    if (c) name.textContent = `${c[1].name || 'Kamera'}${camList().length > 1 ? ' ›' : ''}`;
+    if (c) name.textContent = `${c[1].name || tr('Kamera')}${camList().length > 1 ? ' ›' : ''}`;
   };
   const showBar = () => { el.classList.add('bar'); clearTimeout(barT); barT = setTimeout(() => el.classList.remove('bar'), 2500); };
 

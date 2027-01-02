@@ -1,4 +1,5 @@
 // Logika bersama: posisi teks, aksi kontrol, utilitas.
+import { tr, LOCALE } from './i18n.js';
 export const DEFAULT_STATE = { playing: false, pos: 0, t: 0, wpm: 130, cd: 3, rec: { on: false, at: 0, n: 0 } };
 export const DEFAULT_VIEW = { font: 44, mirror: false, line: 0.32 };
 
@@ -30,10 +31,10 @@ export function posAt(state, now, words, smooth = true) {
 }
 
 export const DEFAULT_OPTS = { family: 'sans', lh: 1.3, margin: 6, theme: 'wb', flipV: false, dim: true, smooth: true, autoStop: true, clap: true, autoSend: true, needExtMic: false, breath: 3, tail: 4 };
-export const THEMES = { wb: ['#ffffff', '#000000', 'Putih'], yb: ['#ffd60a', '#000000', 'Kuning'], gb: ['#7CFC9A', '#000000', 'Hijau'], bw: ['#000000', '#ffffff', 'Terang'] };
+export const THEMES = { wb: ['#ffffff', '#000000', tr('Putih')], yb: ['#ffd60a', '#000000', tr('Kuning')], gb: ['#7CFC9A', '#000000', tr('Hijau')], bw: ['#000000', '#ffffff', tr('Terang')] };
 export const FAMILIES = { sans: ['-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter Tight",system-ui,sans-serif', 'Sans'], serif: ['"New York","Iowan Old Style",Georgia,serif', 'Serif'], mono: ['"SF Mono",ui-monospace,Menlo,monospace', 'Mono'], round: ['"SF Pro Rounded",ui-rounded,"Nunito",system-ui,sans-serif', 'Rounded'] };
 
-// Naskah: baris diawali // adalah catatan (tidak dibaca), [JEDA] menghentikan teks,
+// Naskah: baris diawali // adalah catatan (tidak dibaca), [JEDA] atau [PAUSE] menghentikan teks,
 // baris diawali # memulai adegan baru.
 export function parseScript(text) {
   // Posisi dihitung dalam "unit": tiap kata yang dibaca = 1 unit, judul adegan dan catatan diberi sedikit unit
@@ -52,8 +53,8 @@ export function parseScript(text) {
     for (const raw of lines) {
       const line = raw.trim();
       if (!line) continue;
-      if (/^#+\s*/.test(line) && !line.startsWith('#JEDA')) {
-        const title = line.replace(/^#+\s*/, '').slice(0, 60) || `Adegan ${scenes.length + 1}`;
+      if (/^#+\s*/.test(line) && !/^#(JEDA|PAUSE)/.test(line)) {
+        const title = line.replace(/^#+\s*/, '').slice(0, 60) || tr('Adegan {0}', scenes.length + 1);
         scenes.push({ title, u, w: words });
         html += seg('scene-h', esc(title), 2);
         continue;
@@ -63,9 +64,9 @@ export function parseScript(text) {
         html += seg('note', esc(t), Math.min(4, Math.max(1, Math.ceil((t.match(/\S+/g) || []).length / 4))));
         continue;
       }
-      const parts = line.split(/\[\s*jeda\s*\]/i);
+      const parts = line.split(/\[\s*(?:jeda|pause)\s*\]/i);
       parts.forEach((part, i) => {
-        if (i > 0) { markers.push(u); html += `<span class="pause-mark" aria-label="Jeda" data-u0="${u}"></span>`; }
+        if (i > 0) { markers.push(u); html += `<span class="pause-mark" aria-label="${tr('Jeda')}" data-u0="${u}"></span>`; }
         const n = (part.match(/\S+/g) || []).length;
         words += n;
         html += n ? seg('tx', esc(part), n) : esc(part);
@@ -85,7 +86,7 @@ export function sceneAt(scenes, p) {
   scenes.forEach((s, i) => { if (p >= s.start - 1e-6) k = i; });
   return k;
 }
-export const sceneLabel = (i) => i >= 0 ? `A${i + 1}` : '';
+export const sceneLabel = (i) => i >= 0 ? tr('A{0}', i + 1) : '';
 
 // Hitung mundur dan jeda napas. Jeda napas (rec.breath ms) ada di akhir hitung mundur saat merekam.
 export function cdView(state, now) {
@@ -97,7 +98,7 @@ export function cdView(state, now) {
 }
 // Statistik naskah: kata, durasi, kalimat, kalimat terlalu panjang untuk satu napas.
 export function scriptStats(text, wpm = 130, longWords = 22) {
-  const body = (text || '').split('\n').filter(l => !/^\s*(\/\/|#)/.test(l)).join('\n').replace(/\[\s*jeda\s*\]/gi, '.');
+  const body = (text || '').split('\n').filter(l => !/^\s*(\/\/|#)/.test(l)).join('\n').replace(/\[\s*(?:jeda|pause)\s*\]/gi, '.');
   const sentences = body.split(/(?<=[.!?…])\s+|\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(x => /\S/.test(x));
   const lens = sentences.map(x => (x.match(/\S+/g) || []).length).filter(n => n > 0);
   const words = lens.reduce((a, b) => a + b, 0);
@@ -170,10 +171,10 @@ export function deviceName() {
   const saved = localStorage.getItem('prompter:name');
   if (saved) return saved;
   const ua = navigator.userAgent;
-  let n = 'Perangkat';
+  let n = tr('Perangkat');
   if (/iPhone/.test(ua)) n = 'iPhone';
   else if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) n = 'iPad';
-  else if (/Android/.test(ua)) n = /Mobile/.test(ua) ? 'Android' : 'Tablet Android';
+  else if (/Android/.test(ua)) n = /Mobile/.test(ua) ? 'Android' : tr('Tablet Android');
   else if (/Macintosh/.test(ua)) n = 'Mac';
   else if (/Windows/.test(ua)) n = 'Windows';
   const short = uid().slice(0, 3).toUpperCase();
@@ -199,7 +200,7 @@ export function newKey() {
 export const validRid = r => /^[A-Z0-9]{4,8}-[A-Z0-9]{24}$/.test(r || '');
 export const ridCode = r => String(r || '').split('-')[0];
 export const MAX_SCRIPT = 60000;
-export const tooLongMsg = n => `Naskah terlalu panjang: ${n.toLocaleString('id-ID')} dari batas ${MAX_SCRIPT.toLocaleString('id-ID')} karakter. Pecah jadi dua naskah, lalu simpan satu per satu di Pustaka.`;
+export const tooLongMsg = n => tr('Naskah terlalu panjang: {0} dari batas {1} karakter. Pecah jadi dua naskah, lalu simpan satu per satu di Pustaka.', n.toLocaleString(LOCALE), MAX_SCRIPT.toLocaleString(LOCALE));
 export const validCode = c => /^[A-Z0-9]{4,8}$/.test(c || '');
 
 export function fmtDur(ms) {

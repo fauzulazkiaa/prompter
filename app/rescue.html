@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Prompter · Selamatkan take</title>
+<title>Prompter · Rescue takes</title>
 <meta name="robots" content="noindex">
 <style>
 :root{color-scheme:dark}
@@ -19,23 +19,31 @@ small{color:#808080}
 </style>
 </head>
 <body>
-<h1>Selamatkan take</h1>
-<p>Halaman ini membaca take yang tersimpan di browser HP ini tanpa membuka kamera. Take hanya terhapus kalau kamu menekan Hapus semua take.</p>
-<p>Buka halaman ini di browser yang sama dengan yang dipakai merekam.</p>
-<div id="list"><p>Membaca penyimpanan…</p></div>
+<h1 data-en="Rescue takes">Selamatkan take</h1>
+<p data-en="This page reads the takes stored in this phone's browser without opening the camera. Takes are only deleted if you press Delete all takes.">Halaman ini membaca take yang tersimpan di browser HP ini tanpa membuka kamera. Take hanya terhapus kalau kamu menekan Hapus semua take.</p>
+<p data-en="Open this page in the same browser you recorded with.">Buka halaman ini di browser yang sama dengan yang dipakai merekam.</p>
+<div id="list"><p data-en="Reading storage…">Membaca penyimpanan…</p></div>
 
-<h2>Hapus semua take di HP ini</h2>
-<p>Menghapus semua take dan cadangan rekaman yang tersimpan di browser ini. Pengaturan kamera dan naskah tidak ikut terhapus. Tidak bisa dibatalkan.</p>
-<button id="wipe" class="s">Hapus semua take</button>
+<h2 data-en="Delete all takes on this phone">Hapus semua take di HP ini</h2>
+<p data-en="Deletes every take and recording backup stored in this browser. Camera settings and scripts stay. This can't be undone.">Menghapus semua take dan cadangan rekaman yang tersimpan di browser ini. Pengaturan kamera dan naskah tidak ikut terhapus. Tidak bisa dibatalkan.</p>
+<button id="wipe" class="s" data-en="Delete all takes">Hapus semua take</button>
 <p id="wiped"></p>
 
-<h2>Di Mac: gabungkan bagian</h2>
-<p>Kalau take diunduh per bagian, pilih semua bagiannya di sini. Halaman ini menyambungnya jadi satu berkas.</p>
+<h2 data-en="On the Mac: join the parts">Di Mac: gabungkan bagian</h2>
+<p data-en="If a take was downloaded in parts, pick all of its parts here. This page joins them into one file.">Kalau take diunduh per bagian, pilih semua bagiannya di sini. Halaman ini menyambungnya jadi satu berkas.</p>
 <input type="file" id="pick" multiple accept="video/*,.mp4,.webm,.part">
 <div id="joined"></div>
 <div id="log"></div>
 <script>
 (function () {
+  // Bahasa: pilihan yang tersimpan dari aplikasi, lalu bahasa browser. T(teks Indonesia, teks Inggris).
+  var saved = null; try { saved = localStorage.getItem('prompter:lang'); } catch (e) {}
+  var EN = saved ? saved === 'en' : !/^(id|in|ms)\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'en');
+  var LOC = EN ? 'en-US' : 'id-ID';
+  function T(id, en) { return EN ? en : id; }
+  document.documentElement.lang = EN ? 'en' : 'id';
+  if (EN) Array.prototype.forEach.call(document.querySelectorAll('[data-en]'), function (e) { e.textContent = e.getAttribute('data-en'); });
+  else document.title = 'Prompter · Selamatkan take';
   var PIECE = 40 * 1024 * 1024;
   var list = document.getElementById('list'), logEl = document.getElementById('log');
   function log(t) { logEl.textContent += t + '\n'; }
@@ -46,7 +54,7 @@ small{color:#808080}
       var r = indexedDB.open('prompter');
       r.onsuccess = function () { ok(r.result); };
       r.onerror = function () { no(r.error); };
-      r.onupgradeneeded = function () { r.transaction.abort(); no(new Error('Belum ada penyimpanan Prompter di browser ini.')); };
+      r.onupgradeneeded = function () { r.transaction.abort(); no(new Error(T('Belum ada penyimpanan Prompter di browser ini.', 'There is no Prompter storage in this browser yet.'))); };
     });
   }
   // Baca satu per satu dengan cursor, supaya tidak memuat semuanya sekaligus.
@@ -72,29 +80,29 @@ small{color:#808080}
     var d = document.createElement('div'); d.className = 't';
     var n = Math.ceil(item.blob.size / PIECE);
     d.innerHTML = '<b>' + esc(item.label) + '</b><br><small>' + esc(item.when) + ' · ' + mb(item.blob.size) + '</small><br>' +
-      (item.ok ? '<span class="ok">Berkas terbaca</span>' : '<span class="bad">Berkas tidak bisa dibaca di browser ini</span>') +
+      (item.ok ? '<span class="ok">' + T('Berkas terbaca', 'File is readable') + '</span>' : '<span class="bad">' + T('Berkas tidak bisa dibaca di browser ini', "File can't be read in this browser") + '</span>') +
       '<div class="act"></div>';
     var act = d.querySelector('.act');
     if (item.ok) {
       if (n <= 1) {
-        var b1 = document.createElement('button'); b1.textContent = 'Unduh'; b1.onclick = function () { save(item.blob, item.name); log('Diunduh: ' + item.name); }; act.appendChild(b1);
+        var b1 = document.createElement('button'); b1.textContent = T('Unduh', 'Download'); b1.onclick = function () { save(item.blob, item.name); log(T('Diunduh: ', 'Downloaded: ') + item.name); }; act.appendChild(b1);
       } else {
-        var p = document.createElement('p'); p.textContent = 'Unduh ' + n + ' bagian satu per satu. Tunggu tiap bagian selesai sebelum mengetuk bagian berikutnya.'; act.appendChild(p);
+        var p = document.createElement('p'); p.textContent = T('Unduh ' + n + ' bagian satu per satu. Tunggu tiap bagian selesai sebelum mengetuk bagian berikutnya.', 'Download the ' + n + ' parts one by one. Wait for each part to finish before you tap the next one.'); act.appendChild(p);
         for (var i = 0; i < n; i++) (function (i) {
-          var b = document.createElement('button'); b.className = 's'; b.textContent = 'Bagian ' + (i + 1);
+          var b = document.createElement('button'); b.className = 's'; b.textContent = T('Bagian ', 'Part ') + (i + 1);
           b.onclick = function () {
             var nm = item.name.replace(/\.(mp4|webm)$/, '') + '.bagian' + String(i + 1).padStart(2, '0') + '.part';
             save(item.blob.slice(i * PIECE, Math.min(item.blob.size, (i + 1) * PIECE)), nm);
-            b.textContent = 'Bagian ' + (i + 1) + ' ✓'; log('Diunduh: ' + nm);
+            b.textContent = T('Bagian ', 'Part ') + (i + 1) + ' ✓'; log(T('Diunduh: ', 'Downloaded: ') + nm);
           };
           act.appendChild(b);
         })(i);
       }
       if (navigator.share && n <= 3) {
-        var bs = document.createElement('button'); bs.className = 's'; bs.textContent = 'Simpan ke Foto';
+        var bs = document.createElement('button'); bs.className = 's'; bs.textContent = T('Simpan ke Foto', 'Save to Photos');
         bs.onclick = function () {
           var f = new File([item.blob], item.name, { type: (item.type || 'video/mp4').split(';')[0] });
-          navigator.share({ files: [f] }).then(function () { log('Dibagikan: ' + item.name); }, function (e) { log('Bagikan gagal: ' + (e && e.name)); });
+          navigator.share({ files: [f] }).then(function () { log(T('Dibagikan: ', 'Shared: ') + item.name); }, function (e) { log(T('Bagikan gagal: ', 'Share failed: ') + (e && e.name)); });
         };
         act.appendChild(bs);
       }
@@ -111,22 +119,22 @@ small{color:#808080}
         takes.sort(function (a, b) { return (b.at || 0) - (a.at || 0); }).forEach(function (t) {
           if (!t.blob) return;
           jobs.push(readable(t.blob).then(function (ok) {
-            card({ label: 'Take ' + t.n + (t.sent ? ' · sudah di Studio' : ''), when: new Date(t.at).toLocaleString('id-ID'), blob: t.blob, name: t.name || ('take-' + t.n + '.mp4'), type: t.type, ok: ok });
+            card({ label: 'Take ' + t.n + (t.sent ? T(' · sudah di Studio', ' · already in Studio') : ''), when: new Date(t.at).toLocaleString(LOC), blob: t.blob, name: t.name || ('take-' + t.n + '.mp4'), type: t.type, ok: ok });
           }));
         });
         Object.keys(parts).forEach(function (id) {
           var ps = parts[id].sort(function (a, b) { return a.i - b.i; }), m = ps[0].meta || {};
           var blob = new Blob(ps.map(function (p) { return p.blob; }), { type: m.type || 'video/mp4' });
           jobs.push(readable(blob).then(function (ok) {
-            card({ label: 'Cadangan rekaman Take ' + (m.n || '?') + ' (' + ps.length + ' potongan)', when: new Date(m.at || ps[0].t).toLocaleString('id-ID'), blob: blob, name: 'T' + (m.n || 0) + '-cadangan.' + ((m.type || '').indexOf('webm') >= 0 ? 'webm' : 'mp4'), type: m.type, ok: ok });
+            card({ label: T('Cadangan rekaman Take ', 'Recording backup of Take ') + (m.n || '?') + ' (' + ps.length + T(' potongan)', ' chunks)'), when: new Date(m.at || ps[0].t).toLocaleString(LOC), blob: blob, name: 'T' + (m.n || 0) + '-cadangan.' + ((m.type || '').indexOf('webm') >= 0 ? 'webm' : 'mp4'), type: m.type, ok: ok });
           }));
         });
-        return Promise.all(jobs).then(function () { if (!list.children.length) list.innerHTML = '<p>Tidak ada take tersimpan di browser ini.</p>'; });
+        return Promise.all(jobs).then(function () { if (!list.children.length) list.innerHTML = '<p>' + T('Tidak ada take tersimpan di browser ini.', 'No takes stored in this browser.') + '</p>'; });
       });
   }).catch(function (e) { list.innerHTML = '<p class="bad">' + esc(e.message || e) + '</p>'; });
 
   document.getElementById('wipe').onclick = function () {
-    if (!confirm('Hapus semua take dan cadangan rekaman di browser ini? Tidak bisa dibatalkan.')) return;
+    if (!confirm(T('Hapus semua take dan cadangan rekaman di browser ini? Tidak bisa dibatalkan.', "Delete every take and recording backup in this browser? This can't be undone."))) return;
     open().then(function (db) {
       var st = ['takes', 'parts'].filter(function (n) { return db.objectStoreNames.contains(n); });
       if (!st.length) return;
@@ -137,9 +145,9 @@ small{color:#808080}
       });
     }).then(function () {
       try { localStorage.removeItem('prompter:busy'); localStorage.removeItem('prompter:boot'); } catch (e) {}
-      document.getElementById('wiped').textContent = 'Semua take di HP ini sudah dihapus.';
-      list.innerHTML = '<p>Tidak ada take tersimpan di browser ini.</p>';
-    }, function (e) { document.getElementById('wiped').textContent = 'Gagal menghapus: ' + (e && e.message || e); });
+      document.getElementById('wiped').textContent = T('Semua take di HP ini sudah dihapus.', 'Every take on this phone is deleted.');
+      list.innerHTML = '<p>' + T('Tidak ada take tersimpan di browser ini.', 'No takes stored in this browser.') + '</p>';
+    }, function (e) { document.getElementById('wiped').textContent = T('Gagal menghapus: ', 'Delete failed: ') + (e && e.message || e); });
   };
   document.getElementById('pick').onchange = function (e) {
     var fs = Array.prototype.slice.call(e.target.files).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -147,8 +155,8 @@ small{color:#808080}
     var name = fs[0].name.replace(/\.bagian\d+\.part$/, '') + '.mp4';
     var blob = new Blob(fs, { type: 'video/mp4' });
     var j = document.getElementById('joined');
-    j.innerHTML = '<p>' + fs.length + ' bagian, ' + mb(blob.size) + '. Urutan: ' + fs.map(function (f) { return esc(f.name); }).join(', ') + '</p>';
-    var b = document.createElement('button'); b.textContent = 'Unduh ' + name; b.onclick = function () { save(blob, name); };
+    j.innerHTML = '<p>' + fs.length + T(' bagian, ', ' parts, ') + mb(blob.size) + T('. Urutan: ', '. Order: ') + fs.map(function (f) { return esc(f.name); }).join(', ') + '</p>';
+    var b = document.createElement('button'); b.textContent = T('Unduh ', 'Download ') + name; b.onclick = function () { save(blob, name); };
     j.appendChild(b);
   };
 })();

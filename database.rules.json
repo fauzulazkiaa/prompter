@@ -107,6 +107,27 @@
           }
         }
       }
+    },
+    "signups": {
+      "$id": {
+        ".write": "!data.exists() && newData.exists() && $id.length <= 40",
+        ".validate": "newData.hasChildren(['email','t','lang'])",
+        "email": {
+          ".validate": "newData.isString() && newData.val().length <= 254 && newData.val().matches(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,24}$/)"
+        },
+        "t": {
+          ".validate": "newData.val() == now"
+        },
+        "lang": {
+          ".validate": "newData.val() == 'en' || newData.val() == 'id'"
+        },
+        "ref": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,40}$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

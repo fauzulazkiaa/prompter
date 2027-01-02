@@ -4,6 +4,7 @@ import {
   getDatabase, ref, onValue, update, set, remove, push, onDisconnect,
   serverTimestamp, query, limitToLast, onChildAdded, child
 } from 'firebase/database';
+import { tr } from './i18n.js';
 
 const KEYS = ['state', 'view', 'script', 'devices', 'takes'];
 
@@ -55,7 +56,7 @@ function firebaseSync(code, cfg) {
     onConnection(cb) { connCbs.push(cb); },
     update(key, partial) {
       if (isCommand(key, partial) && offline()) {
-        window.dispatchEvent(new CustomEvent('prompter-toast', { detail: 'Koneksi putus. Perintah tidak dikirim, coba lagi setelah tersambung.' }));
+        window.dispatchEvent(new CustomEvent('prompter-toast', { detail: tr('Koneksi putus. Perintah tidak dikirim, coba lagi setelah tersambung.') }));
         const e = new Error('offline'); e.code = 'offline'; return Promise.resolve(e);
       }
       try { return update(ref(db, `${root}/${key}`), JSON.parse(JSON.stringify(partial))).catch(e => report(key, e)); } catch (e) { report(key, e); return Promise.resolve(); } },

@@ -5,6 +5,7 @@ import { createViewer } from './rtc.js';
 import * as S from './store.js';
 import { tidyFile } from './remuxload.js';
 import { createMonitor, createScopes, BUILTIN, genLut, parseCube, analyzeFrame } from './monitor.js';
+import { tr, LOCALE } from './i18n.js';
 
 const pref = (k, d) => localStorage.getItem('prompter:studio:' + k) ?? d;
 const setPref = (k, v) => localStorage.setItem('prompter:studio:' + k, v);
@@ -19,37 +20,37 @@ export function renderStudio(room, ui) {
   app.innerHTML = `
   <header class="sbar" id="sbar">
     <div class="sbar-l">
-      <button class="chip" id="roomchip" aria-label="Ruangan ${C.esc(room.code)}" title="Kode, QR, dan perangkat tersambung"><span class="chip-ic r-studio">${icon('monitor')}</span><span>${C.esc(room.code)}</span>${icon('chevron-down')}</button>
+      <button class="chip" id="roomchip" aria-label="${tr('Ruangan {0}', C.esc(room.code))}" title="${tr('Kode, QR, dan perangkat tersambung')}"><span class="chip-ic r-studio">${icon('monitor')}</span><span>${C.esc(room.code)}</span>${icon('chevron-down')}</button>
       <span class="conn" data-conn></span>
-      <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}Rekam</button><button data-act="mode-practice">${icon('graduation-cap')}Latihan</button></div>
+      <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}${tr('Rekam')}</button><button data-act="mode-practice">${icon('graduation-cap')}${tr('Latihan')}</button></div>
     </div>
     <div class="sbar-c">
-      <button class="tbtn sm" data-act="para-prev" aria-label="Paragraf sebelumnya" title="[">${icon('skip-back')}</button>
-      <button class="tbtn sm" data-act="back" aria-label="Mundur 5 detik" title="←">${icon('rotate-ccw')}</button>
-      <button class="bigbtn sm" data-act="main" aria-label="Rekam atau mulai" title="Spasi"></button>
-      <button class="tbtn sm" data-act="fwd" aria-label="Maju 5 detik" title="→">${icon('rotate-cw')}</button>
-      <button class="tbtn sm" data-act="para-next" aria-label="Paragraf berikutnya" title="]">${icon('skip-forward')}</button>
+      <button class="tbtn sm" data-act="para-prev" aria-label="${tr('Paragraf sebelumnya')}" title="[">${icon('skip-back')}</button>
+      <button class="tbtn sm" data-act="back" aria-label="${tr('Mundur 5 detik')}" title="←">${icon('rotate-ccw')}</button>
+      <button class="bigbtn sm" data-act="main" aria-label="${tr('Rekam atau mulai')}" title="${tr('Spasi')}"></button>
+      <button class="tbtn sm" data-act="fwd" aria-label="${tr('Maju 5 detik')}" title="→">${icon('rotate-cw')}</button>
+      <button class="tbtn sm" data-act="para-next" aria-label="${tr('Paragraf berikutnya')}" title="]">${icon('skip-forward')}</button>
       <div class="tc"><span class="tc-take" id="tctake">T—</span><span class="mini" data-out="left"></span><span class="tc-st" id="tcst"></span></div>
     </div>
     <div class="sbar-r">
-      <button class="pillbtn" data-act="text" aria-label="Jalankan teks tanpa merekam" title="Jalankan teks tanpa merekam (P)"></button>
-      <button class="pillbtn flub" data-act="flub" aria-label="Tandai salah ucap" title="M">${icon('flag')}Salah</button>
-      <button class="pillbtn" data-act="good" aria-label="Take bagus" title="G">${icon('star')}Bagus</button>
-      <button class="tbtn sm" data-act="mirror-quick" aria-label="Cermin cepat" title="Cermin">${icon('flip-horizontal-2')}</button>
-      <button class="checkpill" id="checkpill" aria-label="Cek sebelum rekam"></button>
+      <button class="pillbtn" data-act="text" aria-label="${tr('Jalankan teks tanpa merekam')}" title="${tr('Jalankan teks tanpa merekam (P)')}"></button>
+      <button class="pillbtn flub" data-act="flub" aria-label="${tr('Tandai salah ucap')}" title="M">${icon('flag')}${tr('Salah')}</button>
+      <button class="pillbtn" data-act="good" aria-label="${tr('Take bagus')}" title="G">${icon('star')}${tr('Bagus')}</button>
+      <button class="tbtn sm" data-act="mirror-quick" aria-label="${tr('Cermin cepat')}" title="${tr('Cermin')}">${icon('flip-horizontal-2')}</button>
+      <button class="checkpill" id="checkpill" aria-label="${tr('Cek sebelum rekam')}"></button>
     </div>
-    <input class="scrub" type="range" data-in="pos" min="0" max="1000" value="0" aria-label="Posisi">
+    <input class="scrub" type="range" data-in="pos" min="0" max="1000" value="0" aria-label="${tr('Posisi')}">
   </header>
   <main class="studio">
     <aside class="pane left">
-      <div class="seg tabs ltabs" role="tablist"><button data-ltab="script" role="tab">${icon('file-text')}Naskah</button><button data-ltab="scenes" role="tab">${icon('list-video')}Adegan</button></div>
+      <div class="seg tabs ltabs" role="tablist"><button data-ltab="script" role="tab">${icon('file-text')}${tr('Naskah')}</button><button data-ltab="scenes" role="tab">${icon('list-video')}${tr('Adegan')}</button></div>
       <div class="lpane" id="lp-script">
       <div class="pane-h"><span class="muted small" id="sstat"></span><span class="spacer"></span>
-        <button class="ibtn sm" id="imp" title="Impor .txt" aria-label="Impor file teks">${icon('file-up')}</button>
-        <button class="ibtn sm" id="lib" title="Pustaka naskah" aria-label="Pustaka naskah">${icon('library')}</button>
+        <button class="ibtn sm" id="imp" title="${tr('Impor .txt')}" aria-label="${tr('Impor file teks')}">${icon('file-up')}</button>
+        <button class="ibtn sm" id="lib" title="${tr('Pustaka naskah')}" aria-label="${tr('Pustaka naskah')}">${icon('library')}</button>
         <input type="file" id="file" accept=".txt,text/plain" hidden></div>
-      <textarea id="ed" spellcheck="false" placeholder="Tulis naskah…&#10;&#10;# Pembuka&#10;Halo semua…&#10;&#10;# Isi&#10;// catatan arahan&#10;Kalimat berikutnya. [JEDA]"></textarea>
-      <div class="pane-f muted small"><span id="scount"></span><span># adegan · // catatan · [JEDA]</span></div>
+      <textarea id="ed" spellcheck="false" placeholder="${tr('@placeholder')}"></textarea>
+      <div class="pane-f muted small"><span id="scount"></span><span>${tr('# adegan · // catatan · [JEDA]')}</span></div>
       <div class="sstats" id="sstats"></div>
       </div>
       <div class="lpane" id="lp-scenes"><div class="scenelist" id="scenelist"></div></div>
@@ -61,7 +62,7 @@ export function renderStudio(room, ui) {
         <canvas id="vc" hidden></canvas>
         <div class="vgrid" id="vgrid" hidden></div>
         </div>
-        <div class="vempty" id="vempty">${icon('video')}<span>Belum ada kamera</span></div>
+        <div class="vempty" id="vempty">${icon('video')}<span>${tr('Belum ada kamera')}</span></div>
         <div class="vlabel" id="vlabel"></div>
         <div class="vtools">
           <select id="lutsel" aria-label="LUT"></select>
@@ -69,11 +70,11 @@ export function renderStudio(room, ui) {
           <button class="vt" data-mon="zebra" title="Zebra">${icon('align-justify')}<span>Zebra</span></button>
           <button class="vt" data-mon="peak" title="Focus peaking">${icon('focus')}<span>Peaking</span></button>
           <button class="vt" data-mon="grid" title="Grid">${icon('grid-3x3')}</button>
-          <button class="vt" id="lutimp" title="Impor LUT .cube">${icon('file-up')}<span>LUT</span></button>
-          <button class="vt" id="scopet" title="Tampilkan atau sembunyikan histogram dan waveform">${icon('chart-column')}<span>Scope</span></button>
+          <button class="vt" id="lutimp" title="${tr('Impor LUT .cube')}">${icon('file-up')}<span>LUT</span></button>
+          <button class="vt" id="scopet" title="${tr('Tampilkan atau sembunyikan histogram dan waveform')}">${icon('chart-column')}<span>Scope</span></button>
           <input type="file" id="lutfile" accept=".cube" hidden>
         </div>
-        <span class="vhint">${icon('crosshair')}Klik gambar untuk fokus</span>
+        <span class="vhint">${icon('crosshair')}${tr('Klik gambar untuk fokus')}</span>
         <div class="vwarn" id="vwarn"></div>
       </div>
       <div class="strip" id="strip"></div>
@@ -85,11 +86,11 @@ export function renderStudio(room, ui) {
     </section>
     <aside class="pane right">
       <div class="seg tabs rtabs" role="tablist">
-        <button data-tab="cam" role="tab">Kamera</button>
-        <button data-tab="takes" role="tab">Take</button>
-        <button data-tab="rec" role="tab">Rekam</button>
-        <button data-tab="look" role="tab">Teks</button>
-        <button data-tab="motion" role="tab">Gerak</button>
+        <button data-tab="cam" role="tab">${tr('Kamera')}</button>
+        <button data-tab="takes" role="tab">${tr('Take')}</button>
+        <button data-tab="rec" role="tab">${tr('Rekam')}</button>
+        <button data-tab="look" role="tab">${tr('Teks')}</button>
+        <button data-tab="motion" role="tab">${tr('Gerak')}</button>
       </div>
       <div class="tabpane" id="pane-cam"></div>
       <div class="tabpane" id="pane-takes"></div>
@@ -165,10 +166,10 @@ export function renderStudio(room, ui) {
   let typing = null;
   const count = () => {
     const st = C.scriptStats(ed.value, room.st.wpm);
-    scount.textContent = `${st.words} kata · ${C.fmtDur(st.dur)}`;
+    scount.textContent = tr('{0} kata · {1}', st.words, C.fmtDur(st.dur));
     const box = $('#sstats');
-    box.innerHTML = `<div class="statrow"><span><b>${st.sentences}</b>kalimat</span><span><b>${st.avg ? st.avg.toFixed(1) : '0'}</b>kata/kalimat</span><span class="${st.longs.length ? 'warnt' : ''}"><b>${st.longs.length}</b>terlalu panjang</span></div>` +
-      (st.longs.length ? `<div class="longs">${st.longs.slice(0, 6).map((l, i) => `<button class="longrow" data-long="${i}" title="Pilih kalimat ini di naskah"><span class="lw">${l.words}</span><span class="lt">${C.esc(l.text.length > 90 ? l.text.slice(0, 90) + '…' : l.text)}</span></button>`).join('')}${st.longs.length > 6 ? `<span class="muted small">dan ${st.longs.length - 6} lagi</span>` : ''}<p class="muted small">Lebih dari 22 kata biasanya tidak muat satu napas. Pecah jadi dua kalimat.</p></div>` : '');
+    box.innerHTML = `<div class="statrow"><span><b>${st.sentences}</b>${tr('kalimat')}</span><span><b>${st.avg ? st.avg.toFixed(1) : '0'}</b>${tr('kata/kalimat')}</span><span class="${st.longs.length ? 'warnt' : ''}"><b>${st.longs.length}</b>${tr('terlalu panjang')}</span></div>` +
+      (st.longs.length ? `<div class="longs">${st.longs.slice(0, 6).map((l, i) => `<button class="longrow" data-long="${i}" title="${tr('Pilih kalimat ini di naskah')}"><span class="lw">${l.words}</span><span class="lt">${C.esc(l.text.length > 90 ? l.text.slice(0, 90) + '…' : l.text)}</span></button>`).join('')}${st.longs.length > 6 ? `<span class="muted small">${tr('dan {0} lagi', st.longs.length - 6)}</span>` : ''}<p class="muted small">${tr('Lebih dari 22 kata biasanya tidak muat satu napas. Pecah jadi dua kalimat.')}</p></div>` : '');
     box.querySelectorAll('[data-long]').forEach(b => b.onclick = () => {
       const l = st.longs[+b.dataset.long], words = l.text.split(' ').slice(0, 4);
       const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
@@ -184,8 +185,8 @@ export function renderStudio(room, ui) {
     clearTimeout(typing);
     typing = setTimeout(async () => {
       typing = null;
-      if (ed.value.length > C.MAX_SCRIPT) { sstat.innerHTML = `<b class="badt">${ed.value.length.toLocaleString('id-ID')}/${C.MAX_SCRIPT.toLocaleString('id-ID')} karakter, belum tersimpan</b>`; toast(C.tooLongMsg(ed.value.length)); return; }
-      try { await room.setText(ed.value); sstat.innerHTML = icon('check'); } catch { sstat.textContent = 'Belum tersimpan'; }
+      if (ed.value.length > C.MAX_SCRIPT) { sstat.innerHTML = `<b class="badt">${tr('{0}/{1} karakter, belum tersimpan', ed.value.length.toLocaleString(LOCALE), C.MAX_SCRIPT.toLocaleString(LOCALE))}</b>`; toast(C.tooLongMsg(ed.value.length)); return; }
+      try { await room.setText(ed.value); sstat.innerHTML = icon('check'); } catch { sstat.textContent = tr('Belum tersimpan'); }
     }, 600);
   });
   ed.addEventListener('blur', () => setTimeout(fromRoom, 800));
@@ -203,10 +204,10 @@ export function renderStudio(room, ui) {
     const sc = room.parsed.scenes, r = room.st.rec || {};
     const cur = typeof r.scene === 'number' ? r.scene : -1;
     const takes = Object.values(room.takes || {}).filter(t => t && !t.del);
-    $('#scenelist').innerHTML = sc.length ? `<button class="scrow ${cur < 0 ? 'on' : ''}" data-sc="-1"><b>Semua</b><span class="muted small">${takes.length} take</span></button>` + sc.map((x, i) => {
+    $('#scenelist').innerHTML = sc.length ? `<button class="scrow ${cur < 0 ? 'on' : ''}" data-sc="-1"><b>${tr('Semua')}</b><span class="muted small">${tr('{0} take', takes.length)}</span></button>` + sc.map((x, i) => {
       const tk = takes.filter(t => t.scene === i), good = tk.some(t => t.good);
-      return `<button class="scrow ${cur === i ? 'on' : ''}" data-sc="${i}"><span class="scn">${C.sceneLabel(i)}</span><span class="sct"><b>${C.esc(x.title)}</b><span class="muted small">${x.words} kata · ${C.fmtDur(x.words / room.st.wpm * 60000)} · ${tk.length} take</span></span>${good ? icon('star', 'gold') : ''}</button>`;
-    }).join('') : `<p class="muted small pad">Awali baris dengan <b>#</b> untuk membagi naskah per adegan, lalu rekam ulang satu adegan saja.</p>`;
+      return `<button class="scrow ${cur === i ? 'on' : ''}" data-sc="${i}"><span class="scn">${C.sceneLabel(i)}</span><span class="sct"><b>${C.esc(x.title)}</b><span class="muted small">${tr('{0} kata · {1} · {2} take', x.words, C.fmtDur(x.words / room.st.wpm * 60000), tk.length)}</span></span>${good ? icon('star', 'gold') : ''}</button>`;
+    }).join('') : `<p class="muted small pad">${tr('Awali baris dengan')} <b>#</b> ${tr('untuk membagi naskah per adegan, lalu rekam ulang satu adegan saja.')}</p>`;
     $('#scenelist').querySelectorAll('[data-sc]').forEach(b => b.onclick = () => ui.pickScene(+b.dataset.sc));
   };
   drawScenes(); ['script', 'state', 'takes'].forEach(k => onCleanup(room.sub(k, drawScenes)));
@@ -218,18 +219,18 @@ export function renderStudio(room, ui) {
     const draw = () => {
       const lib = (room.script && room.script.library) || {};
       const items = Object.entries(lib).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
-      w.innerHTML = `<div class="sheet"><div class="sheet-h"><button class="ibtn round" data-x aria-label="Tutup">${icon('x')}</button><b>Pustaka naskah</b><button class="ibtn round primary" data-add title="Simpan naskah sekarang" aria-label="Simpan naskah sekarang">${icon('save')}</button></div>
-        <div class="liblist">${items.length ? items.map(([id, it]) => `<div class="libitem"><div><b>${C.esc(it.name)}</b><span class="muted small">${C.parseScript(it.text).words} kata · ${new Date(it.at).toLocaleDateString('id-ID')}</span></div><button class="ibtn sm" data-load="${id}" title="Pakai" aria-label="Pakai">${icon('upload')}</button><button class="ibtn sm" data-del="${id}" title="Hapus" aria-label="Hapus">${icon('trash-2')}</button></div>`).join('') : '<p class="muted small">Kosong</p>'}</div></div>`;
+      w.innerHTML = `<div class="sheet"><div class="sheet-h"><button class="ibtn round" data-x aria-label="${tr('Tutup')}">${icon('x')}</button><b>${tr('Pustaka naskah')}</b><button class="ibtn round primary" data-add title="${tr('Simpan naskah sekarang')}" aria-label="${tr('Simpan naskah sekarang')}">${icon('save')}</button></div>
+        <div class="liblist">${items.length ? items.map(([id, it]) => `<div class="libitem"><div><b>${C.esc(it.name)}</b><span class="muted small">${tr('{0} kata · {1}', C.parseScript(it.text).words, new Date(it.at).toLocaleDateString(LOCALE))}</span></div><button class="ibtn sm" data-load="${id}" title="${tr('Pakai')}" aria-label="${tr('Pakai')}">${icon('upload')}</button><button class="ibtn sm" data-del="${id}" title="${tr('Hapus')}" aria-label="${tr('Hapus')}">${icon('trash-2')}</button></div>`).join('') : `<p class="muted small">${tr('Kosong')}</p>`}</div></div>`;
       w.querySelector('[data-x]').onclick = () => w.remove();
       w.querySelector('[data-add]').onclick = async () => {
-        const first = (ed.value.trim().split('\n')[0] || 'Naskah').replace(/^(\/\/|#)\s*/, '').slice(0, 40);
-        const name = prompt('Nama naskah', first); if (!name) return;
-        if (items.length >= 30) { alert('Pustaka penuh (30). Hapus salah satu dulu.'); return; }
+        const first = (ed.value.trim().split('\n')[0] || tr('Naskah')).replace(/^(\/\/|#)\s*/, '').slice(0, 40);
+        const name = prompt(tr('Nama naskah'), first); if (!name) return;
+        if (items.length >= 30) { alert(tr('Pustaka penuh (30). Hapus salah satu dulu.')); return; }
         await room.sync.update('script', { ['library/' + Date.now().toString(36)]: { name: name.slice(0, 60), text: ed.value.slice(0, C.MAX_SCRIPT), at: room.sync.now() } });
         draw();
       };
       w.querySelectorAll('[data-load]').forEach(b => b.onclick = async () => { const it = lib[b.dataset.load]; ed.value = it.text; await room.setText(it.text); await room.actions.reset(); count(); w.remove(); });
-      w.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Hapus naskah ini dari pustaka?')) return; await room.sync.update('script', { ['library/' + b.dataset.del]: null }); draw(); });
+      w.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm(tr('Hapus naskah ini dari pustaka?'))) return; await room.sync.update('script', { ['library/' + b.dataset.del]: null }); draw(); });
     };
     document.body.appendChild(w);
     w.addEventListener('click', e => { if (e.target === w) w.remove(); });
@@ -255,7 +256,7 @@ export function renderStudio(room, ui) {
     const item = { id: meta.id, name: meta.name, n: meta.n, scene: meta.scene, dur: meta.dur, at: meta.at, by: meta.by, size: blob.size, type: meta.mime, blob, got: Date.now(), room: meta.room || room.rid };
     let inMem = false;
     try { await S.putInbox(item); } catch { memInbox.unshift(item); inMem = true; }
-    toast(`Take ${meta.n} dari ${meta.by || 'kamera'} masuk`);
+    toast(tr('Take {0} dari {1} masuk', meta.n, meta.by || tr('kamera')));
     drawTakes();
     (async () => {
       if (!meta.tidy) {
@@ -315,9 +316,9 @@ export function renderStudio(room, ui) {
   function paintTile(id) {
     const t = tiles[id], x = (room.devices || {})[id]; if (!t) return;
     const c = x && x.cam || {}, gone = ui.isStale(x), st = (conn[id] || {}).st;
-    const msg = gone ? 'Terputus' : !c.ready ? 'Kamera belum menyala' : st === 'failed' ? 'Gagal tersambung' : st === 'connecting' || !streams[id] ? 'Menyambung…' : '';
+    const msg = gone ? tr('Terputus') : !c.ready ? tr('Kamera belum menyala') : st === 'failed' ? tr('Gagal tersambung') : st === 'connecting' || !streams[id] ? tr('Menyambung…') : '';
     const el = t.querySelector('.st-state');
-    el.innerHTML = msg ? `${msg}${st === 'failed' && !gone && c.ready ? '<b class="st-retry">Coba lagi</b>' : ''}` : '';
+    el.innerHTML = msg ? `${msg}${st === 'failed' && !gone && c.ready ? `<b class="st-retry">${tr('Coba lagi')}</b>` : ''}` : '';
     el.hidden = !msg;
     t.classList.toggle('stale', gone);
     if (id === sel) paintEmpty();
@@ -325,13 +326,13 @@ export function renderStudio(room, ui) {
   // Monitor besar tanpa gambar: jelaskan sebabnya dan beri jalan keluar.
   function paintEmpty() {
     const e = $('#vempty');
-    if (!sel) { e.hidden = false; e.innerHTML = `${icon('video')}<span>Belum ada kamera</span>`; return; }
+    if (!sel) { e.hidden = false; e.innerHTML = `${icon('video')}<span>${tr('Belum ada kamera')}</span>`; return; }
     if (streams[sel] && (conn[sel] || {}).st !== 'failed') { e.hidden = true; return; }
     const x = (room.devices || {})[sel], c = (x && x.cam) || {}, gone = ui.isStale(x), st = (conn[sel] || {}).st;
-    const msg = gone ? `${C.esc((x && x.name) || 'Kamera')} terputus` : !c.ready ? 'Kamera belum menyala di HP' : st === 'failed' ? 'Gambar kamera gagal tersambung' : 'Menyambung ke kamera…';
-    const sub = gone ? 'HP itu tidak mengirim kabar. Buka lagi Prompter di HP itu, atau hapus dari ruangan.' : !c.ready ? 'Buka halaman Kamera di HP itu dan izinkan akses kamera.' : st === 'failed' ? 'Pastikan HP dan Mac memakai Wi-Fi yang sama, lalu coba lagi.' : '';
+    const msg = gone ? tr('{0} terputus', C.esc((x && x.name) || tr('Kamera'))) : !c.ready ? tr('Kamera belum menyala di HP') : st === 'failed' ? tr('Gambar kamera gagal tersambung') : tr('Menyambung ke kamera…');
+    const sub = gone ? tr('HP itu tidak mengirim kabar. Buka lagi Prompter di HP itu, atau hapus dari ruangan.') : !c.ready ? tr('Buka halaman Kamera di HP itu dan izinkan akses kamera.') : st === 'failed' ? tr('Pastikan HP dan Mac memakai Wi-Fi yang sama, lalu coba lagi.') : '';
     e.hidden = false;
-    e.innerHTML = `${icon(gone || st === 'failed' ? 'video-off' : 'video')}<span>${msg}</span>${sub ? `<small class="muted">${sub}</small>` : ''}${gone || st === 'failed' ? `<div class="vempty-act">${!gone ? '<button class="pillbtn" data-vretry>Coba lagi</button>' : ''}<button class="pillbtn" data-vrm>Hapus dari ruangan</button></div>` : ''}`;
+    e.innerHTML = `${icon(gone || st === 'failed' ? 'video-off' : 'video')}<span>${msg}</span>${sub ? `<small class="muted">${sub}</small>` : ''}${gone || st === 'failed' ? `<div class="vempty-act">${!gone ? `<button class="pillbtn" data-vretry>${tr('Coba lagi')}</button>` : ''}<button class="pillbtn" data-vrm>${tr('Hapus dari ruangan')}</button></div>` : ''}`;
     const rb = e.querySelector('[data-vretry]'); if (rb) rb.onclick = () => watch(sel, true);
     const xb = e.querySelector('[data-vrm]'); if (xb) xb.onclick = () => ui.removeDeviceFlow(sel);
   }
@@ -343,7 +344,7 @@ export function renderStudio(room, ui) {
     paintEmpty();
     if (vv.srcObject !== (s || null)) vv.srcObject = s || null;
     const d = (room.devices || {})[sel];
-    $('#vlabel').innerHTML = d ? `${d.cam && d.cam.rec ? '<b class="tag rec">REC</b>' : ''}<b>${C.esc(d.name || 'Kamera')}</b><span>${C.esc((d.cam && d.cam.fmt) || '')}${d.cam && d.cam.lens ? ' · ' + C.esc(d.cam.lens) : ''}</span>` : '';
+    $('#vlabel').innerHTML = d ? `${d.cam && d.cam.rec ? '<b class="tag rec">REC</b>' : ''}<b>${C.esc(d.name || tr('Kamera'))}</b><span>${C.esc((d.cam && d.cam.fmt) || '')}${d.cam && d.cam.lens ? ' · ' + C.esc(d.cam.lens) : ''}</span>` : '';
     drawCamPane();
   }
   const syncCams = () => {
@@ -354,7 +355,7 @@ export function renderStudio(room, ui) {
       if (!tiles[id]) {
         const el = document.createElement('button');
         el.className = 'stile';
-        el.innerHTML = `<video playsinline muted autoplay></video><span class="st-name"></span><span class="st-rec">REC</span><span class="st-state" hidden></span><span class="st-re" title="Sambung ulang" role="button" aria-label="Sambung ulang">${icon('rotate-cw')}</span><span class="st-x" title="Hapus dari ruangan" role="button" aria-label="Hapus dari ruangan">${icon('x')}</span>`;
+        el.innerHTML = `<video playsinline muted autoplay></video><span class="st-name"></span><span class="st-rec">REC</span><span class="st-state" hidden></span><span class="st-re" title="${tr('Sambung ulang')}" role="button" aria-label="${tr('Sambung ulang')}">${icon('rotate-cw')}</span><span class="st-x" title="${tr('Hapus dari ruangan')}" role="button" aria-label="${tr('Hapus dari ruangan')}">${icon('x')}</span>`;
         el.onclick = e => {
           if (e.target.closest('.st-x')) { ui.removeDeviceFlow(id); return; }
           if (e.target.closest('.st-re') || e.target.closest('.st-retry')) { watch(id, true); return; }
@@ -366,7 +367,7 @@ export function renderStudio(room, ui) {
       }
       const x = d[id], c = x.cam || {};
       const t = tiles[id];
-      t.querySelector('.st-name').textContent = x.name || 'Kamera';
+      t.querySelector('.st-name').textContent = x.name || tr('Kamera');
       t.classList.toggle('rec', !!c.rec);
       t.classList.toggle('disarmed', c.armed === false);
       t.classList.toggle('dead', !c.ready);
@@ -392,7 +393,7 @@ export function renderStudio(room, ui) {
     vc.hidden = !on; vv.classList.toggle('under', !!on);
     $('#vgrid').hidden = !mon.grid;
     app.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', !!mon[b.dataset.mon]));
-    if (!monitor) app.querySelectorAll('[data-mon="fc"],[data-mon="zebra"],[data-mon="peak"],#lutsel,#lutimp').forEach(b => { b.disabled = true; b.title = 'Browser ini tidak mendukung WebGL2'; });
+    if (!monitor) app.querySelectorAll('[data-mon="fc"],[data-mon="zebra"],[data-mon="peak"],#lutsel,#lutimp').forEach(b => { b.disabled = true; b.title = tr('Browser ini tidak mendukung WebGL2'); });
   };
   app.querySelectorAll('[data-mon]').forEach(b => b.onclick = () => { const k = b.dataset.mon; mon[k] = !mon[k]; if (k === 'fc' && mon.fc) mon.zebra = false; if (k === 'grid') setPref('grid', mon.grid ? '1' : '0'); applyMon(); });
   async function loadLuts() {
@@ -400,7 +401,7 @@ export function renderStudio(room, ui) {
     Object.entries(BUILTIN).forEach(([k, [name, fn]]) => { luts['b:' + k] = { name, lut: genLut(fn) }; });
     try { (await S.allLuts()).forEach(l => { try { luts['u:' + l.id] = { name: l.name, lut: parseCube(l.text), user: l.id }; } catch {} }); } catch {}
     const sel2 = $('#lutsel');
-    sel2.innerHTML = `<option value="">Tanpa LUT</option><optgroup label="Bawaan">${Object.entries(luts).filter(([k]) => k.startsWith('b:')).map(([k, l]) => `<option value="${k}">${C.esc(l.name)}</option>`).join('')}</optgroup>${Object.keys(luts).some(k => k.startsWith('u:')) ? `<optgroup label="Impor">${Object.entries(luts).filter(([k]) => k.startsWith('u:')).map(([k, l]) => `<option value="${k}">${C.esc(l.name)}</option>`).join('')}</optgroup>` : ''}`;
+    sel2.innerHTML = `<option value="">${tr('Tanpa LUT')}</option><optgroup label="${tr('Bawaan')}">${Object.entries(luts).filter(([k]) => k.startsWith('b:')).map(([k, l]) => `<option value="${k}">${C.esc(l.name)}</option>`).join('')}</optgroup>${Object.keys(luts).some(k => k.startsWith('u:')) ? `<optgroup label="${tr('Impor')}">${Object.entries(luts).filter(([k]) => k.startsWith('u:')).map(([k, l]) => `<option value="${k}">${C.esc(l.name)}</option>`).join('')}</optgroup>` : ''}`;
     if (!luts[lutKey]) lutKey = '';
     sel2.value = lutKey;
     applyMon();
@@ -417,8 +418,8 @@ export function renderStudio(room, ui) {
       await S.putLut({ id, name: f.name.replace(/\.cube$/i, '').slice(0, 40), text, at: Date.now() });
       lutKey = 'u:' + id; setPref('lut', lutKey);
       await loadLuts();
-      toast('LUT dipasang di monitor');
-    } catch (err) { toast(err.message || 'LUT tidak terbaca'); }
+      toast(tr('LUT dipasang di monitor'));
+    } catch (err) { toast(err.message || tr('LUT tidak terbaca')); }
   };
   loadLuts();
 
@@ -444,34 +445,34 @@ export function renderStudio(room, ui) {
     if (camPaneBusy) return;
     const box = $('#pane-cam');
     const d = (room.devices || {})[sel];
-    if (!d) { box.innerHTML = `<div class="empty">${icon('video')}<span>Belum ada kamera</span><small class="muted">Buka peran Kamera di HP dengan kode ${C.esc(room.code)}</small></div>`; return; }
+    if (!d) { box.innerHTML = `<div class="empty">${icon('video')}<span>${tr('Belum ada kamera')}</span><small class="muted">${tr('Buka peran Kamera di HP dengan kode {0}', C.esc(room.code))}</small></div>`; return; }
     const c = d.cam || {}, cap = c.caps || {}, cur = d.ctl || {}, now = c.cur || {};
     const zoomV = c.zoomNow || 1;
     const lacks = [];
-    if (!cap.iso) lacks.push('ISO'); if (!cap.et) lacks.push('shutter'); if (!cap.focus) lacks.push('fokus manual'); if (!cap.wbk) lacks.push('white balance manual');
+    if (!cap.iso) lacks.push('ISO'); if (!cap.et) lacks.push('shutter'); if (!cap.focus) lacks.push(tr('fokus manual')); if (!cap.wbk) lacks.push(tr('white balance manual'));
     box.innerHTML = `
-      <div class="insp-h">${icon('video')}<b>${C.esc(d.name || 'Kamera')}</b><span class="spacer"></span><span class="muted small">${C.esc(c.fmt || '')}</span></div>
+      <div class="insp-h">${icon('video')}<b>${C.esc(d.name || tr('Kamera'))}</b><span class="spacer"></span><span class="muted small">${C.esc(c.fmt || '')}</span></div>
       <div class="dtags">${healthTags(c)}</div>
       <div class="group">
-        <div class="setrow"><span>${icon('circle-dot')}Ikut merekam</span><button class="switch ${c.armed !== false ? 'on' : ''}" data-arm role="switch" aria-checked="${c.armed !== false}"></button></div>
-        <div class="setrow"><span>${icon('eye-off')}Layar gelap saat merekam</span><button class="switch ${c.dark !== false ? 'on' : ''}" data-dark role="switch" aria-checked="${c.dark !== false}"></button></div>
-        <div class="setrow"><span>${icon('switch-camera')}Kamera</span>${seg([['environment', 'Belakang'], ['user', 'Depan']], c.facing || 'environment', 'data-facing')}</div>
-        <div class="setrow"><span>${icon('aperture')}Resolusi</span>${seg([['720', '720p'], ['1080', '1080p'], ['2160', '4K']], c.res || cur.res, 'data-res')}</div>
+        <div class="setrow"><span>${icon('circle-dot')}${tr('Ikut merekam')}</span><button class="switch ${c.armed !== false ? 'on' : ''}" data-arm role="switch" aria-checked="${c.armed !== false}"></button></div>
+        <div class="setrow"><span>${icon('eye-off')}${tr('Layar gelap saat merekam')}</span><button class="switch ${c.dark !== false ? 'on' : ''}" data-dark role="switch" aria-checked="${c.dark !== false}"></button></div>
+        <div class="setrow"><span>${icon('switch-camera')}${tr('Kamera')}</span>${seg([['environment', tr('Belakang')], ['user', tr('Depan')]], c.facing || 'environment', 'data-facing')}</div>
+        <div class="setrow"><span>${icon('aperture')}${tr('Resolusi')}</span>${seg([['720', '720p'], ['1080', '1080p'], ['2160', '4K']], c.res || cur.res, 'data-res')}</div>
         <div class="setrow"><span>${icon('gauge')}FPS</span>${seg([[24, '24'], [30, '30'], [60, '60']], c.fps || cur.fps, 'data-fps')}</div>
       </div>
       ${cap.zoom ? `<div class="group"><div class="ctlrow"><div class="ctlhead"><span>${icon('zoom-in')}Zoom</span><b data-val="zoom">${fmtZ(zoomV)}</b></div>
         <div class="zps">${(cap.presets || []).map(z => `<button class="zp ${Math.abs(zoomV - z) < 0.05 ? 'on' : ''}" data-zoom="${z}">${fmtZ(z)}</button>`).join('')}</div>
         <input type="range" min="0" max="1000" value="${Math.round(1000 * Math.log(zoomV / cap.zoom[0]) / Math.log(cap.zoom[1] / cap.zoom[0]))}" data-zsl></div></div>` : ''}
       <div class="group">
-        ${cap.ec ? slider('ec', cap.ec, now.ec ?? 0, { label: `${icon('sun')}Eksposur`, show: v => (v > 0 ? '+' : '') + (+v).toFixed(1) }) : ''}
+        ${cap.ec ? slider('ec', cap.ec, now.ec ?? 0, { label: `${icon('sun')}${tr('Eksposur')}`, show: v => (v > 0 ? '+' : '') + (+v).toFixed(1) }) : ''}
         ${cap.iso ? slider('iso', cap.iso, typeof now.iso === 'number' ? now.iso : Math.round(cap.iso[0] * 2), { label: `${icon('sun-dim')}ISO`, show: v => Math.round(v) }, now.iso == null || now.iso === 'auto') : ''}
         ${cap.et ? slider('et', cap.et, typeof now.et === 'number' ? now.et : cap.et[0] * 10, { label: `${icon('timer')}Shutter`, show: v => `1/${Math.max(1, Math.round(10000 / v))}` }, now.et == null || now.et === 'auto') : ''}
-        ${cap.focus ? slider('focus', cap.focus, typeof now.focus === 'number' ? now.focus : cap.focus[0], { label: `${icon('focus')}Fokus`, show: v => (+v).toFixed(2) }, now.focus == null || now.focus === 'auto') : ''}
+        ${cap.focus ? slider('focus', cap.focus, typeof now.focus === 'number' ? now.focus : cap.focus[0], { label: `${icon('focus')}${tr('Fokus')}`, show: v => (+v).toFixed(2) }, now.focus == null || now.focus === 'auto') : ''}
         ${cap.wbk ? slider('wbk', cap.wbk, now.wbk && now.wbk !== 'auto' ? +now.wbk : 5600, { label: `${icon('thermometer')}White balance`, show: v => Math.round(v) + 'K' }, !now.wbk || now.wbk === 'auto') : ''}
-        ${cap.torch ? `<div class="setrow"><span>${icon('flashlight')}Senter</span><button class="switch ${now.torch ? 'on' : ''}" data-torch role="switch"></button></div>` : ''}
-        <div class="setrow"><span>${icon('crosshair')}Fokus titik</span><span class="muted small">Klik gambar di monitor</span></div>
+        ${cap.torch ? `<div class="setrow"><span>${icon('flashlight')}${tr('Senter')}</span><button class="switch ${now.torch ? 'on' : ''}" data-torch role="switch"></button></div>` : ''}
+        <div class="setrow"><span>${icon('crosshair')}${tr('Fokus titik')}</span><span class="muted small">${tr('Klik gambar di monitor')}</span></div>
       </div>
-      <p class="muted small pad">${lacks.length ? `Browser di HP ini tidak membuka ${lacks.join(', ')}. ` : ''}Bukaan lensa HP tetap dan tidak bisa diatur.</p>`;
+      <p class="muted small pad">${lacks.length ? `${tr('Browser di HP ini tidak membuka {0}.', lacks.join(', '))} ` : ''}${tr('Bukaan lensa HP tetap dan tidak bisa diatur.')}</p>`;
     box.querySelector('[data-arm]').onclick = () => send(sel, { arm: c.armed === false });
     box.querySelector('[data-dark]').onclick = () => send(sel, { dark: c.dark === false });
     box.querySelectorAll('[data-facing]').forEach(b => b.onclick = () => send(sel, { facing: b.dataset.facing }));
@@ -526,9 +527,9 @@ export function renderStudio(room, ui) {
       const isSoft = r.contrast > 8 && (r.sharp < 0.004 || (peak > 0.012 && r.sharp < peak * 0.35));
       st.dark = isDark ? st.dark + 1 : 0; st.bright = isBright ? st.bright + 1 : 0; st.soft = isSoft ? st.soft + 1 : 0;
       const w = [];
-      if (st.dark >= 3) w.push(['sun-dim', 'Wajah terlalu gelap']);
-      if (st.bright >= 3) w.push(['sun', 'Wajah terlalu terang']);
-      if (st.soft >= 3) w.push(['focus', 'Wajah kurang tajam, coba ketuk untuk fokus']);
+      if (st.dark >= 3) w.push(['sun-dim', tr('Wajah terlalu gelap')]);
+      if (st.bright >= 3) w.push(['sun', tr('Wajah terlalu terang')]);
+      if (st.soft >= 3) w.push(['focus', tr('Wajah kurang tajam, coba ketuk untuk fokus')]);
       if (w.length) out[id] = w;
     }
     const before = JSON.stringify(room.vision);
@@ -552,7 +553,7 @@ export function renderStudio(room, ui) {
   function drawRecv() {
     const box = $('#recv'); if (!box) return;
     const items = Object.values(recv);
-    box.innerHTML = items.map(x => `<div class="recvrow">${icon('download')}<span>${C.esc(x.by || 'Kamera')} · T${x.n}</span><span class="bar"><i style="width:${Math.round(x.p * 100)}%"></i></span><b>${Math.round(x.p * 100)}%</b></div>`).join('');
+    box.innerHTML = items.map(x => `<div class="recvrow">${icon('download')}<span>${C.esc(x.by || tr('Kamera'))} · T${x.n}</span><span class="bar"><i style="width:${Math.round(x.p * 100)}%"></i></span><b>${Math.round(x.p * 100)}%</b></div>`).join('');
   }
   let takesBusy = false;
   async function drawTakes() {
@@ -567,35 +568,35 @@ export function renderStudio(room, ui) {
     inbox.forEach(f => { if (!known.has(f.n)) { known.add(f.n); orphan.push({ n: f.n, dur: f.dur, at: f.at, scene: f.scene ?? -1, orphan: true }); } });
     meta = [...meta, ...orphan].sort((a, b) => (b.at || 0) - (a.at || 0));
     const s = room.st;
-    const live = s.rec && s.rec.on ? `<div class="take live">${icon('circle-dot')}<span>${s.rec.scene >= 0 ? C.sceneLabel(s.rec.scene) + ' · ' : ''}Take ${s.rec.n} sedang direkam</span></div>` : '';
+    const live = s.rec && s.rec.on ? `<div class="take live">${icon('circle-dot')}<span>${s.rec.scene >= 0 ? C.sceneLabel(s.rec.scene) + ' · ' : ''}${tr('Take {0} sedang direkam', s.rec.n)}</span></div>` : '';
     const fsOK = 'showDirectoryPicker' in window;
     box.innerHTML = `
-      <div class="pane-h"><b>${icon('clapperboard')}Take</b><span class="spacer"></span>
-        ${fsOK ? `<button class="pillbtn ${dirHandle ? 'on' : ''}" id="pickdir" title="Simpan otomatis ke folder">${icon('folder-down')}${dirHandle ? C.esc(dirHandle.name).slice(0, 14) : 'Folder'}</button>` : ''}
-        <button class="ibtn sm" id="csv" title="Ekspor CSV" aria-label="Ekspor CSV">${icon('file-spreadsheet')}</button></div>
+      <div class="pane-h"><b>${icon('clapperboard')}${tr('Take')}</b><span class="spacer"></span>
+        ${fsOK ? `<button class="pillbtn ${dirHandle ? 'on' : ''}" id="pickdir" title="${tr('Simpan otomatis ke folder')}">${icon('folder-down')}${dirHandle ? C.esc(dirHandle.name).slice(0, 14) : 'Folder'}</button>` : ''}
+        <button class="ibtn sm" id="csv" title="${tr('Ekspor CSV')}" aria-label="${tr('Ekspor CSV')}">${icon('file-spreadsheet')}</button></div>
       <div id="recv"></div>
       ${live}
       <div class="takelist">${meta.length ? meta.map(t => {
         const files = inbox.filter(f => f.n === t.n);
         return `<div class="take ${t.good ? 'good' : ''}">
-          <button class="star" data-good="${t.n}" aria-label="Tandai bagus">${icon('star')}</button>
-          <div class="tk"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${t.n}</b><span class="muted small">${C.fmtDur(t.dur)} · ${new Date(t.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}${t.sent ? ' · terkirim' : ''}${t.noAudio ? ' · <b class="warnt">tanpa suara</b>' : ''}</span>${marksOf(t).length ? `<span class="marks">${marksOf(t).map(ms => `<span class="mark" title="Salah ucap">${icon('flag')}${C.fmtDur(ms)}</span>`).join('')}</span>` : ''}</div>
-          <div class="tkf">${files.map(f => `<span class="fpair"><button class="fbtn" data-play="${C.esc(f.id)}" title="Putar ${C.esc(f.name)}">${icon('play')}${C.esc((f.by || '').slice(0, 10))}</button><button class="ibtn sm" data-dl="${C.esc(f.id)}" title="Unduh">${icon('download')}</button></span>`).join('')}<button class="ibtn sm tkdel" data-del="${t.n}" title="Hapus take" aria-label="Hapus Take ${t.n}">${icon('trash-2')}</button></div>
-          <input class="note" data-note="${t.n}" placeholder="Catatan" value="${C.esc(t.note || '')}"></div>`;
-      }).join('') : (live ? '' : `<div class="empty">${icon('clapperboard')}<span>Belum ada take</span></div>`)}</div>
-      ${inbox.length ? `<p class="muted small pad">${inbox.length} file di Mac ini · ${gb(inbox.reduce((a, f) => a + (f.size || 0), 0))} <button class="linkbtn" id="clearinbox">Hapus semua</button></p>` : ''}`;
+          <button class="star" data-good="${t.n}" aria-label="${tr('Tandai bagus')}">${icon('star')}</button>
+          <div class="tk"><b>${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}${tr('Take {0}', t.n)}</b><span class="muted small">${C.fmtDur(t.dur)} · ${new Date(t.at).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}${t.sent ? (' ' + tr('· terkirim')) : ''}${t.noAudio ? ` · <b class="warnt">${tr('tanpa suara')}</b>` : ''}</span>${marksOf(t).length ? `<span class="marks">${marksOf(t).map(ms => `<span class="mark" title="${tr('Salah ucap')}">${icon('flag')}${C.fmtDur(ms)}</span>`).join('')}</span>` : ''}</div>
+          <div class="tkf">${files.map(f => `<span class="fpair"><button class="fbtn" data-play="${C.esc(f.id)}" title="${tr('Putar {0}', C.esc(f.name))}">${icon('play')}${C.esc((f.by || '').slice(0, 10))}</button><button class="ibtn sm" data-dl="${C.esc(f.id)}" title="${tr('Unduh')}">${icon('download')}</button></span>`).join('')}<button class="ibtn sm tkdel" data-del="${t.n}" title="${tr('Hapus take')}" aria-label="${tr('Hapus Take {0}', t.n)}">${icon('trash-2')}</button></div>
+          <input class="note" data-note="${t.n}" placeholder="${tr('Catatan')}" value="${C.esc(t.note || '')}"></div>`;
+      }).join('') : (live ? '' : `<div class="empty">${icon('clapperboard')}<span>${tr('Belum ada take')}</span></div>`)}</div>
+      ${inbox.length ? `<p class="muted small pad">${tr('{0} file di Mac ini · {1}', inbox.length, gb(inbox.reduce((a, f) => a + (f.size || 0), 0)))} <button class="linkbtn" id="clearinbox">${tr('Hapus semua')}</button></p>` : ''}`;
     drawRecv();
     box.querySelectorAll('[data-good]').forEach(b => b.onclick = () => ui.markGood(+b.dataset.good));
     box.querySelectorAll('[data-note]').forEach(i => i.onchange = () => room.sync.update('takes', { [`${i.dataset.note}/note`]: i.value.slice(0, 200) }));
     box.querySelectorAll('[data-dl]').forEach(b => b.onclick = async () => {
       // Baca ulang dari penyimpanan: salinan di daftar bisa sudah basi.
       const fresh = (await getInbox()).find(x => x.id === b.dataset.dl) || inbox.find(x => x.id === b.dataset.dl);
-      if (!fresh || !fresh.blob) { toast('Berkas take ini tidak ditemukan di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.'); return; }
-      try { await fresh.blob.slice(0, 16).arrayBuffer(); } catch { toast('Berkas take ini tidak bisa dibaca di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.'); return; }
+      if (!fresh || !fresh.blob) { toast(tr('Berkas take ini tidak ditemukan di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.')); return; }
+      try { await fresh.blob.slice(0, 16).arrayBuffer(); } catch { toast(tr('Berkas take ini tidak bisa dibaca di Mac. Biarkan halaman Kamera di HP terbuka supaya dikirim ulang.')); return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(fresh.blob); a.download = fresh.name; a.rel = 'noopener';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 300000);
-      toast(`${fresh.name} diunduh ke folder Unduhan`);
+      toast(tr('{0} diunduh ke folder Unduhan', fresh.name));
     });
     box.querySelectorAll('[data-play]').forEach(b => b.onclick = () => { const f = inbox.find(x => x.id === b.dataset.play); if (f) playFile(f); });
     box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => askDelete(+b.dataset.del, inbox.filter(f => f.n === +b.dataset.del)));
@@ -604,25 +605,25 @@ export function renderStudio(room, ui) {
       try {
         dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
         for (const f of inbox.filter(x => !x.saved)) await writeToFolder(f).catch(() => {});
-        toast('Take baru tersimpan otomatis ke folder ini'); drawTakes();
+        toast(tr('Take baru tersimpan otomatis ke folder ini')); drawTakes();
       } catch {}
     };
     const ci = box.querySelector('#clearinbox');
-    if (ci) ci.onclick = async () => { if (!confirm('Hapus semua file take dari Mac ini? File di HP tetap ada.')) return; for (const f of inbox) await S.delInbox(f.id).catch(() => {}); memInbox.length = 0; drawTakes(); };
+    if (ci) ci.onclick = async () => { if (!confirm(tr('Hapus semua file take dari Mac ini? File di HP tetap ada.'))) return; for (const f of inbox) await S.delInbox(f.id).catch(() => {}); memInbox.length = 0; drawTakes(); };
     box.querySelector('#csv').onclick = () => {
-      const rows = [['Adegan', 'Take', 'Durasi', 'Bagus', 'Salah di', 'Catatan', 'Waktu'].join(','), ...meta.slice().reverse().map(t => [t.scene >= 0 ? C.sceneLabel(t.scene) : '', t.n, C.fmtDur(t.dur), t.good ? 'ya' : '', `"${marksOf(t).map(C.fmtDur).join(' ')}"`, `"${(t.note || '').replace(/"/g, '""')}"`, new Date(t.at).toLocaleString('id-ID')].join(','))].join('\n');
+      const rows = [[tr('Adegan'), tr('Take'), tr('Durasi'), tr('Bagus'), tr('Salah di'), tr('Catatan'), tr('Waktu')].join(','), ...meta.slice().reverse().map(t => [t.scene >= 0 ? C.sceneLabel(t.scene) : '', t.n, C.fmtDur(t.dur), t.good ? tr('ya') : '', `"${marksOf(t).map(C.fmtDur).join(' ')}"`, `"${(t.note || '').replace(/"/g, '""')}"`, new Date(t.at).toLocaleString(LOCALE)].join(','))].join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows], { type: 'text/csv' })); a.download = `take-${room.code}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     };
   }
   // Hapus take: di Mac saja, atau sekalian di HP Kamera supaya memori HP tidak penuh.
   function askDelete(n, files) {
     const t = (room.takes || {})[n] || {};
-    const label = `${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}Take ${n}`;
+    const label = `${t.scene >= 0 ? C.sceneLabel(t.scene) + ' · ' : ''}${tr('Take {0}', n)}`;
     const w = document.createElement('div');
     w.className = 'modal';
-    w.innerHTML = `<div class="sheet alert"><div class="alert-ic danger">${icon('trash-2')}</div><b>Hapus ${C.esc(label)}?</b>
-      <p class="muted small">${files.length ? `${files.length} file di Mac ini ikut terhapus. ` : ''}Take ini juga hilang dari daftar ruangan. Tidak bisa dibatalkan.</p>
-      <div class="alert-act col"><button class="btn danger" data-both>Hapus di Mac dan HP Kamera</button><button class="btn" data-mac>Hapus di Mac saja</button><button class="btn" data-no>Batal</button></div></div>`;
+    w.innerHTML = `<div class="sheet alert"><div class="alert-ic danger">${icon('trash-2')}</div><b>${tr('Hapus {0}?', C.esc(label))}</b>
+      <p class="muted small">${files.length ? `${tr('{0} file di Mac ini ikut terhapus.', files.length)} ` : ''}${tr('Take ini juga hilang dari daftar ruangan. Tidak bisa dibatalkan.')}</p>
+      <div class="alert-act col"><button class="btn danger" data-both>${tr('Hapus di Mac dan HP Kamera')}</button><button class="btn" data-mac>${tr('Hapus di Mac saja')}</button><button class="btn" data-no>${tr('Batal')}</button></div></div>`;
     document.body.appendChild(w);
     const close = () => w.remove();
     w.querySelector('[data-no]').onclick = close;
@@ -631,7 +632,7 @@ export function renderStudio(room, ui) {
       close();
       for (const f of files) { await S.delInbox(f.id).catch(() => {}); const i = memInbox.indexOf(f); if (i >= 0) memInbox.splice(i, 1); }
       await room.sync.update('takes', { [`${n}/del`]: phone ? 2 : 1, [`${n}/delAt`]: room.sync.now() });
-      ui.toast(phone ? `${label} dihapus di Mac. HP Kamera menghapus salinannya saat tersambung.` : `${label} dihapus dari Mac`);
+      ui.toast(phone ? tr('{0} dihapus di Mac. HP Kamera menghapus salinannya saat tersambung.', label) : tr('{0} dihapus dari Mac', label));
       drawTakes();
     };
     w.querySelector('[data-both]').onclick = () => go(true);
@@ -642,12 +643,12 @@ export function renderStudio(room, ui) {
     const u = URL.createObjectURL(f.blob);
     const w = document.createElement('div');
     w.className = 'modal player';
-    w.innerHTML = `<div class="playwrap"><video src="${u}" controls playsinline autoplay></video><button class="ibtn glass round" data-x aria-label="Tutup">${icon('x')}</button></div>`;
+    w.innerHTML = `<div class="playwrap"><video src="${u}" controls playsinline autoplay></video><button class="ibtn glass round" data-x aria-label="${tr('Tutup')}">${icon('x')}</button></div>`;
     document.body.appendChild(w);
     const close = () => { w.querySelector('video').pause(); w.remove(); URL.revokeObjectURL(u); };
     w.querySelector('[data-x]').onclick = close;
     w.addEventListener('click', e => { if (e.target === w) close(); });
-    w.querySelector('video').onerror = () => { close(); toast('Take ini tidak bisa diputar di browser. Unduh berkasnya, lalu buka di QuickTime atau VLC.'); };
+    w.querySelector('video').onerror = () => { close(); toast(tr('Take ini tidak bisa diputar di browser. Unduh berkasnya, lalu buka di QuickTime atau VLC.')); };
   }
   drawTakes(); onCleanup(room.sub('takes', drawTakes)); onCleanup(room.sub('state', () => { const r = room.st.rec || {}; if (r.on !== takesBusy) drawTakes(); }));
 
@@ -657,26 +658,26 @@ export function renderStudio(room, ui) {
     const list = precheck(), o = room.opts;
     const cams = camIds().map(id => room.devices[id]);
     $('#pane-rec').innerHTML = `
-      <div class="pane-h"><b>${icon('list-checks')}Cek sebelum rekam</b></div>
-      ${cams.length ? `<ul class="checklist ${list.length ? '' : 'ok'}">${list.length ? list.map(([n, ic, t]) => `<li class="warn">${icon(ic)}<span><b>${C.esc(n)}</b>${C.esc(t)}</span></li>`).join('') : `<li>${icon('circle-check')}<span><b>Semua siap</b>${cams.length} kamera</span></li>`}</ul>
-        ${cams.map(c => `<div class="camhealth"><span class="sq-ic sm r-camera">${icon('video')}</span><b>${C.esc(c.name || 'Kamera')}</b><span class="dtags">${healthTags(c.cam)}</span></div>`).join('')}` : `<div class="empty">${icon('video')}<span>Belum ada kamera</span></div>`}
+      <div class="pane-h"><b>${icon('list-checks')}${tr('Cek sebelum rekam')}</b></div>
+      ${cams.length ? `<ul class="checklist ${list.length ? '' : 'ok'}">${list.length ? list.map(([n, ic, t]) => `<li class="warn">${icon(ic)}<span><b>${C.esc(n)}</b>${C.esc(t)}</span></li>`).join('') : `<li>${icon('circle-check')}<span><b>${tr('Semua siap')}</b>${tr('{0} kamera', cams.length)}</span></li>`}</ul>
+        ${cams.map(c => `<div class="camhealth"><span class="sq-ic sm r-camera">${icon('video')}</span><b>${C.esc(c.name || tr('Kamera'))}</b><span class="dtags">${healthTags(c.cam)}</span></div>`).join('')}` : `<div class="empty">${icon('video')}<span>${tr('Belum ada kamera')}</span></div>`}
       <div class="group">
-        <div class="setrow"><span>${icon('mic')}Wajib mikrofon eksternal</span>${tog('needExtMic', o.needExtMic)}</div>
-        <div class="setrow"><span>${icon('audio-lines')}Bunyi clap di awal take</span>${tog('clap', o.clap)}</div>
-        <div class="setrow"><span>${icon('send')}Kirim take ke Mac otomatis</span>${tog('autoSend', o.autoSend)}</div>
+        <div class="setrow"><span>${icon('mic')}${tr('Wajib mikrofon eksternal')}</span>${tog('needExtMic', o.needExtMic)}</div>
+        <div class="setrow"><span>${icon('audio-lines')}${tr('Bunyi clap di awal take')}</span>${tog('clap', o.clap)}</div>
+        <div class="setrow"><span>${icon('send')}${tr('Kirim take ke Mac otomatis')}</span>${tog('autoSend', o.autoSend)}</div>
       </div>
-      <p class="muted small pad">Wajah dicek tiap detik dari gambar pratinjau: terlalu gelap, terlalu terang, atau kurang tajam. Clap berbunyi dari Studio sekitar 1 detik setelah rekam mulai. Sisa baterai hanya terbaca di Chrome Android, iPhone tidak memberikannya ke browser.</p>`;
+      <p class="muted small pad">${tr('Wajah dicek tiap detik dari gambar pratinjau: terlalu gelap, terlalu terang, atau kurang tajam. Clap berbunyi dari Studio sekitar 1 detik setelah rekam mulai. Sisa baterai hanya terbaca di Chrome Android, iPhone tidak memberikannya ke browser.')}</p>`;
     $('#pane-rec').querySelectorAll('[data-optt]').forEach(b => b.onclick = () => room.setOpt(b.dataset.optt, !room.opts[b.dataset.optt]));
     const offIds = camIds().filter(id => { const c = room.devices[id]; return c && c.cam && c.cam.armed === false; });
     if (offIds.length) {
       const b = document.createElement('button');
-      b.className = 'pillbtn armall'; b.innerHTML = `${icon('circle-dot')}Nyalakan semua (${offIds.length} kamera mati)`;
+      b.className = 'pillbtn armall'; b.innerHTML = `${icon('circle-dot')}${tr('Nyalakan semua ({0} kamera mati)', offIds.length)}`;
       b.onclick = () => ui.armCams(offIds);
       $('#pane-rec').querySelector('.checklist').after(b);
     }
     const cp = $('#checkpill');
     cp.className = 'checkpill ' + (list.length ? 'warn' : 'ok');
-    cp.innerHTML = list.length ? `${icon('triangle-alert')}${list.length}` : `${icon('circle-check')}Siap`;
+    cp.innerHTML = list.length ? `${icon('triangle-alert')}${list.length}` : `${icon('circle-check')}${tr('Siap')}`;
     cp.hidden = !cams.length;
   }
   $('#checkpill').onclick = () => showTab('rec');
@@ -685,11 +686,11 @@ export function renderStudio(room, ui) {
   const stT = setInterval(() => {
     const s = room.st, r = s.rec || {}, now = room.sync.now();
     const cv = C.cdView(s, now);
-    tcst.textContent = cv ? (cv.breath ? 'Tarik napas, teks segera jalan' : `Teks jalan dalam ${cv.num}`)
-      : r.on && room.camAlarm && room.camAlarm.length ? `${room.camAlarm.join(', ')} tidak merekam`
-      : r.on ? (s.playing ? 'Merekam, teks jalan' : 'Merekam, teks dijeda')
-      : r.practice ? 'Mode Latihan: kamera tidak merekam'
-      : (camIds().length ? 'Tekan rekam, teks ikut jalan' : '');
+    tcst.textContent = cv ? (cv.breath ? tr('Tarik napas, teks segera jalan') : tr('Teks jalan dalam {0}', cv.num))
+      : r.on && room.camAlarm && room.camAlarm.length ? tr('{0} tidak merekam', room.camAlarm.join(', '))
+      : r.on ? (s.playing ? tr('Merekam, teks jalan') : tr('Merekam, teks dijeda'))
+      : r.practice ? tr('Mode Latihan: kamera tidak merekam')
+      : (camIds().length ? tr('Tekan rekam, teks ikut jalan') : '');
     tcst.classList.toggle('live', !!r.on);
     tcst.classList.toggle('alarm', !!(r.on && room.camAlarm && room.camAlarm.length));
     if (!r.on) room.camAlarm = [];
@@ -702,38 +703,38 @@ export function renderStudio(room, ui) {
   const drawLook = () => {
     const o = room.opts, v = room.vw;
     $('#pane-look').innerHTML = `
-      <div class="pane-h"><b>${icon('type')}Tampilan teks</b></div>
+      <div class="pane-h"><b>${icon('type')}${tr('Tampilan teks')}</b></div>
       <div class="group">
-        <div class="setrow"><span>${icon('type')}Huruf</span>${segO('family', Object.entries(C.FAMILIES).map(([k, f]) => [k, f[1]]), o.family)}</div>
-        <div class="setrow"><span>${icon('a-arrow-up')}Ukuran</span><input type="range" min="16" max="160" step="2" value="${v.font}" data-view="font"><b>${v.font}</b></div>
-        <div class="setrow"><span>${icon('move-vertical')}Jarak baris</span><input type="range" min="1" max="2" step="0.05" value="${o.lh}" data-num="lh"><b>${o.lh}</b></div>
+        <div class="setrow"><span>${icon('type')}${tr('Huruf')}</span>${segO('family', Object.entries(C.FAMILIES).map(([k, f]) => [k, f[1]]), o.family)}</div>
+        <div class="setrow"><span>${icon('a-arrow-up')}${tr('Ukuran')}</span><input type="range" min="16" max="160" step="2" value="${v.font}" data-view="font"><b>${v.font}</b></div>
+        <div class="setrow"><span>${icon('move-vertical')}${tr('Jarak baris')}</span><input type="range" min="1" max="2" step="0.05" value="${o.lh}" data-num="lh"><b>${o.lh}</b></div>
         <div class="setrow"><span>${icon('crop')}Margin</span><input type="range" min="0" max="25" step="1" value="${o.margin}" data-num="margin"><b>${o.margin}%</b></div>
-        <div class="setrow"><span>${icon('palette')}Warna</span><div class="swatches">${Object.entries(C.THEMES).map(([k, [fg, bg, n]]) => `<button data-opt="theme" data-v="${k}" class="sw ${o.theme === k ? 'on' : ''}" style="--fg:${fg};--bg:${bg}" title="${n}" aria-label="${n}">A</button>`).join('')}</div></div>
+        <div class="setrow"><span>${icon('palette')}${tr('Warna')}</span><div class="swatches">${Object.entries(C.THEMES).map(([k, [fg, bg, n]]) => `<button data-opt="theme" data-v="${k}" class="sw ${o.theme === k ? 'on' : ''}" style="--fg:${fg};--bg:${bg}" title="${n}" aria-label="${n}">A</button>`).join('')}</div></div>
       </div>
       <div class="group">
-        <div class="setrow"><span>${icon('flip-horizontal-2')}Cermin</span><button class="switch ${v.mirror ? 'on' : ''}" data-viewt="mirror" role="switch" aria-checked="${v.mirror}"></button></div>
-        <div class="setrow"><span>${icon('flip-vertical-2')}Balik vertikal</span>${tog('flipV', o.flipV)}</div>
-        <div class="setrow"><span>${icon('ruler')}Garis baca</span><input type="range" min="12" max="70" value="${Math.round(v.line * 100)}" data-view="line"><b>${Math.round(v.line * 100)}%</b></div>
-        <div class="setrow"><span>${icon('eye')}Redupkan di luar garis</span>${tog('dim', o.dim)}</div>
+        <div class="setrow"><span>${icon('flip-horizontal-2')}${tr('Cermin')}</span><button class="switch ${v.mirror ? 'on' : ''}" data-viewt="mirror" role="switch" aria-checked="${v.mirror}"></button></div>
+        <div class="setrow"><span>${icon('flip-vertical-2')}${tr('Balik vertikal')}</span>${tog('flipV', o.flipV)}</div>
+        <div class="setrow"><span>${icon('ruler')}${tr('Garis baca')}</span><input type="range" min="12" max="70" value="${Math.round(v.line * 100)}" data-view="line"><b>${Math.round(v.line * 100)}%</b></div>
+        <div class="setrow"><span>${icon('eye')}${tr('Redupkan di luar garis')}</span>${tog('dim', o.dim)}</div>
       </div>`;
     bindSettings($('#pane-look'));
   };
   const drawMotion = () => {
     const o = room.opts, s = room.st;
     $('#pane-motion').innerHTML = `
-      <div class="pane-h"><b>${icon('gauge')}Gerak</b></div>
+      <div class="pane-h"><b>${icon('gauge')}${tr('Gerak')}</b></div>
       <div class="group">
-        <div class="setrow"><span>${icon('gauge')}Kecepatan</span><input type="range" min="60" max="260" step="5" value="${s.wpm}" data-wpm><b>${s.wpm}</b></div>
-        <div class="setrow"><span>${icon('chevrons-up')}Mulai halus</span>${tog('smooth', o.smooth)}</div>
-        <div class="setrow"><span>${icon('circle-stop')}Berhenti di akhir</span>${tog('autoStop', o.autoStop)}</div>
-        <div class="setrow"><span>${icon('timer')}Hitung mundur</span>${segO('cd', [[0, 'Tanpa'], [3, '3'], [5, '5'], [10, '10']], s.cd, 'state')}</div>
-        <div class="setrow"><span>${icon('wind')}Jeda napas saat rekam</span>${segO('breath', [[0, 'Tanpa'], [2, '2 dtk'], [3, '3 dtk'], [5, '5 dtk']], o.breath == null ? 3 : o.breath)}</div>
-        <div class="setrow"><span>${icon('timer')}Rekam terus setelah baris terakhir</span>${segO('tail', [[2, '2 dtk'], [4, '4 dtk'], [6, '6 dtk']], o.tail == null ? 4 : o.tail)}</div>
-        <div class="setrow"><span>${icon('link')}Tombol utama ikut merekam</span><button class="switch ${localStorage.getItem('prompter:linkRec') !== '0' ? 'on' : ''}" data-act="link" role="switch"></button></div>
+        <div class="setrow"><span>${icon('gauge')}${tr('Kecepatan')}</span><input type="range" min="60" max="260" step="5" value="${s.wpm}" data-wpm><b>${s.wpm}</b></div>
+        <div class="setrow"><span>${icon('chevrons-up')}${tr('Mulai halus')}</span>${tog('smooth', o.smooth)}</div>
+        <div class="setrow"><span>${icon('circle-stop')}${tr('Berhenti di akhir')}</span>${tog('autoStop', o.autoStop)}</div>
+        <div class="setrow"><span>${icon('timer')}${tr('Hitung mundur')}</span>${segO('cd', [[0, tr('Tanpa')], [3, '3'], [5, '5'], [10, '10']], s.cd, 'state')}</div>
+        <div class="setrow"><span>${icon('wind')}${tr('Jeda napas saat rekam')}</span>${segO('breath', [[0, tr('Tanpa')], [2, tr('2 dtk')], [3, tr('3 dtk')], [5, tr('5 dtk')]], o.breath == null ? 3 : o.breath)}</div>
+        <div class="setrow"><span>${icon('timer')}${tr('Rekam terus setelah baris terakhir')}</span>${segO('tail', [[2, tr('2 dtk')], [4, tr('4 dtk')], [6, tr('6 dtk')]], o.tail == null ? 4 : o.tail)}</div>
+        <div class="setrow"><span>${icon('link')}${tr('Tombol utama ikut merekam')}</span><button class="switch ${localStorage.getItem('prompter:linkRec') !== '0' ? 'on' : ''}" data-act="link" role="switch"></button></div>
       </div>
-      <p class="muted small pad">Jeda napas memberi hening sebentar setelah hitung mundur, sebelum teks bergerak, supaya awal take bersih untuk dipotong. Penanda [JEDA] menghentikan teks, rekaman tetap jalan. Saat satu adegan dipilih, teks dan rekaman berhenti di akhir adegan itu.</p>
-      <div class="pane-h"><b>${icon('keyboard')}Tombol keyboard</b></div>
-      <div class="keys"><span><kbd>Spasi</kbd>Rekam</span><span><kbd>P</kbd>Teks</span><span><kbd>↑↓</kbd>Kecepatan</span><span><kbd>←→</kbd>5 detik</span><span><kbd>[ ]</kbd>Paragraf</span><span><kbd>G</kbd>Take bagus</span><span><kbd>L</kbd>Latihan</span><span><kbd>M</kbd>Salah ucap</span></div>`;
+      <p class="muted small pad">${tr('Jeda napas memberi hening sebentar setelah hitung mundur, sebelum teks bergerak, supaya awal take bersih untuk dipotong. Penanda [JEDA] menghentikan teks, rekaman tetap jalan. Saat satu adegan dipilih, teks dan rekaman berhenti di akhir adegan itu.')}</p>
+      <div class="pane-h"><b>${icon('keyboard')}${tr('Tombol keyboard')}</b></div>
+      <div class="keys"><span><kbd>${tr('Spasi')}</kbd>${tr('Rekam')}</span><span><kbd>P</kbd>${tr('Teks')}</span><span><kbd>↑↓</kbd>${tr('Kecepatan')}</span><span><kbd>←→</kbd>${tr('5 detik')}</span><span><kbd>[ ]</kbd>${tr('Paragraf')}</span><span><kbd>G</kbd>${tr('Take bagus')}</span><span><kbd>L</kbd>${tr('Latihan')}</span><span><kbd>M</kbd>${tr('Salah ucap')}</span></div>`;
     bindSettings($('#pane-motion'));
     const lk = $('#pane-motion').querySelector('[data-act="link"]');
     if (lk) lk.onclick = () => { ui.doAct('link'); drawMotion(); };

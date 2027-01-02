@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prompter · Teleprompter untuk dua HP</title>
+<meta name="description" content="Pakai kamera terbaikmu dan tetap bisa baca naskah. Satu HP menampilkan teks, satunya merekam pakai kamera belakang. Gratis, di browser.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="canonical" href="https://fauzulazkiaa.github.io/prompter/id/">
+<link rel="alternate" hreflang="en" href="https://fauzulazkiaa.github.io/prompter/">
+<link rel="alternate" hreflang="id" href="https://fauzulazkiaa.github.io/prompter/id/">
+<link rel="alternate" hreflang="x-default" href="https://fauzulazkiaa.github.io/prompter/">
+<meta property="og:title" content="Pakai kamera terbaikmu. Tetap bisa baca naskah.">
+<meta property="og:description" content="Satu HP menampilkan teks. Satunya merekam pakai kamera belakang. Sekali ketuk, dua-duanya mulai.">
+<meta property="og:image" content="https://fauzulazkiaa.github.io/prompter/landing/img/og-id.png?v=202701021600">
+<meta property="og:url" content="https://fauzulazkiaa.github.io/prompter/id/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="preload" href="../landing/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../landing/landing.css?v=202701021600">
+</head>
+<body data-app="../app/">
+<div class="roomlink" id="roomlink" hidden><span>Kamu membuka link ruangan <b id="roomcode"></b>.</span><a class="btn sm" id="roomgo" href="../app/?lang=id">Masuk ruangan</a></div>
+<div class="roomlink inapp" id="inapp" hidden><span></span><button class="btn sm" type="button" data-copy="page">Salin link</button></div>
+
+<nav class="lnav">
+  <div class="lnav-in">
+    <a class="lnav-t" href="#top">Prompter</a>
+    <div class="lnav-l"><a href="#how">Cara pakai</a><a href="#broke">Yang rusak</a><a href="#limits">Batasan</a></div>
+    <div class="lnav-r"><span class="langs"><b aria-current="true">ID</b><a href="../" hreflang="en" lang="en" aria-label="English" id="langlink">EN</a></span><a class="ul" href="../app/?lang=id">Buka aplikasi</a></div>
+  </div>
+</nav>
+
+<header class="hero wrap" id="top">
+  <div class="hero-t">
+    <p class="slate"><span class="tally live"></span><b>REC</b><span class="mono" id="tc">00:00:00:00</span><span class="tag">Teleprompter di browser</span></p>
+    <h1><span>Pakai kamera terbaikmu.</span> <span>Tetap bisa baca naskah.</span></h1>
+    <p class="lede">Satu HP menampilkan teks. Satunya merekam pakai kamera belakang. Sekali ketuk, dua-duanya mulai. Jalan di browser, gratis untuk sekarang.</p>
+    <div class="get" data-get>
+    <form novalidate>
+      <label for="email1">Dapat email kalau ada yang rusak atau selesai dibetulkan.</label>
+      <div class="get-row"><input id="email1" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="kamu@email.com" aria-describedby="err1" required><button class="btn" type="submit">Ambil Prompter gratis</button></div>
+      <p class="get-err" id="err1" role="alert"></p>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="get-skip"><a class="ul" href="../app/?lang=id">Lewati, langsung buka</a></p>
+      <p class="get-note">Isinya cuma kabar soal Prompter. Balas “stop”, nanti aku hapus.</p>
+    </form>
+    <div class="get-done" tabindex="-1" hidden>
+      <p class="get-h" data-h>Sudah masuk. Sekarang ambil HP keduamu.</p>
+      <p data-p>Buka Prompter di HP ini, lalu kirim link-nya ke HP satu lagi.</p>
+      <div class="cta"><a class="btn" href="../app/?lang=id">Buka Prompter</a><button class="btn ghost" type="button" data-copy="app">Salin link untuk HP kedua</button></div>
+      <p class="get-skip"><button class="ul linkbtn" type="button" data-again hidden>Coba lagi</button></p>
+    </div>
+  </div>
+  </div>
+  <div class="duo">
+    <figure class="vf"><figcaption class="cap"><span>HP 1 · teks</span></figcaption><img src="../landing/img/id/rekam.webp?v=202701021600" alt="HP Prompter saat merekam, naskah berjalan di dalam bingkai merah" width="640" height="1391"></figure>
+    <figure class="vf"><figcaption class="cap"><span>HP 2 · rekam</span></figcaption><img src="../landing/img/id/kamera.webp?v=202701021600" alt="HP Kamera menampilkan sinyal uji color bar dan tombol rekam" width="640" height="1391"></figure>
+  </div>
+</header>
+
+<!-- Video demo. Simpan berkasnya di landing/video/, lalu isi data-src dan data-poster. Selama data-src kosong, bagian ini tidak tampil. -->
+<section class="sec wrap" id="demo" hidden>
+  <div class="head"><p class="slate">Demo</p><div><h2>Lima belas detik, langsung jalan</h2></div></div>
+  <figure class="vf body"><video controls playsinline preload="metadata" data-src="" data-poster=""></video></figure>
+</section>
+
+<section class="sec wrap" id="how">
+  <div class="head fade"><p class="slate">Cara pakai</p><div><h2>Dua HP, tiga langkah</h2></div></div>
+  <ol class="steps body">
+    <li class="fade"><figure class="vf"><img src="../landing/img/id/pilih.webp?v=202701021600" alt="Layar awal aplikasi yang menanyakan jumlah perangkat" width="640" height="1391" loading="lazy"></figure><div class="txt"><span class="num">1</span><h3>Buka di dua HP</h3><p>Pilih “2 perangkat”. Satu HP jadi Prompter, satunya jadi Kamera.</p></div></li>
+    <li class="fade"><figure class="vf"><img src="../landing/img/id/izin.webp?v=202701021600" alt="HP Prompter menampilkan permintaan masuk dari HP Kamera dengan enam angka" width="640" height="1391" loading="lazy"></figure><div class="txt"><span class="num">2</span><h3>Sambungkan dengan enam angka</h3><p>HP Prompter membuat ruangan, HP Kamera mengetik kodenya. Kalau enam angkanya sama, ketuk Izinkan.</p></div></li>
+    <li class="fade"><figure class="vf"><img src="../landing/img/id/rekam.webp?v=202701021600" alt="HP Prompter saat merekam" width="640" height="1391" loading="lazy"></figure><div class="txt"><span class="num">3</span><h3>Ketuk rekam sekali</h3><p>Kamera mulai, teks menghitung mundur. Salah ucap? Ketuk bendera, ulangi kalimatnya, dan detiknya tercatat di take.</p></div></li>
+  </ol>
+  <p class="after fade">Take-nya ada di HP Kamera. Simpan ke Foto dari sana.</p>
+</section>
+
+<section class="sec wrap" id="more">
+  <div class="head fade"><p class="slate">Perangkat lain</p><div><h2>Punya Mac atau HP ketiga?</h2></div></div>
+  <div class="extra body">
+    <div class="fade"><figure class="vf"><img src="../landing/img/id/studio.webp?v=202701021600" alt="Studio di Mac: naskah di kiri, gambar kamera di tengah, pengaturan kamera di kanan" loading="lazy" width="1800" height="1125"></figure><h3>Studio <span>Mac</span></h3><p>Tulis naskah, lihat gambar kamera langsung, dan terima semua take di Mac. Ada LUT, zebra, focus peaking, dan scope.</p></div>
+    <div class="fade"><figure class="vf"><img src="../landing/img/id/remote.webp?v=202701021600" alt="Remote dengan tombol rekam bulat besar" width="640" height="1391" loading="lazy"></figure><h3>Remote <span>HP ketiga</span></h3><p>Mulai, berhenti, atur kecepatan, dan tandai take bagus dari jauh.</p></div>
+  </div>
+  <p class="note fade">Gambar kamera di halaman ini memakai sinyal uji color bar, bukan rekaman.</p>
+</section>
+
+<section class="sec wrap" id="broke">
+  <div class="head fade"><p class="slate">Yang pernah rusak</p><div><h2>Jadi dalam sehari. Terus dipakai beneran.</h2><p>Versi pertamanya aku buat sehari, dibantu AI, lalu langsung kupakai merekam. Ini empat hal yang rusak di tengah jalan.</p></div></div>
+  <table class="tbl events body fade">
+    <thead><tr><th class="n">No</th><th>Yang rusak</th><th>Yang berubah</th></tr></thead>
+    <tbody>
+      <tr><td class="n">01</td><td class="k">Take yang pakai mic eksternal ternyata tanpa suara.</td><td class="v">Sekarang tiap take dicek suaranya, dan di pengaturan kamera ada tes mic 3 detik.</td></tr>
+      <tr><td class="n">02</td><td class="k">Halaman Kamera tertutup di tengah take, rekamannya hilang.</td><td class="v">Sekarang rekaman disimpan ke HP tiap detik. Buka lagi halamannya, take-nya kembali.</td></tr>
+      <tr><td class="n">03</td><td class="k">Berkas yang rusak terkirim ke Mac berulang-ulang tanpa henti.</td><td class="v">Setelah tiga kali gagal dibaca, pengirimannya berhenti dan kamu diberi tahu alasannya.</td></tr>
+      <tr><td class="n">04</td><td class="k">Di iPhone, gambar kamera depan mengecil jadi kotak kecil.</td><td class="v">iOS bermasalah dengan video yang dicerminkan. Cerminnya dipindah dari video, dan gambarnya kembali memenuhi layar.</td></tr>
+    </tbody>
+  </table>
+  <p class="p20 fade">Satu audit saja menemukan 19 masalah. <a class="ul" href="https://www.instagram.com/fauzulazkiaa/">Ketemu masalah ke-20? Kabari aku.</a></p>
+</section>
+
+<section class="sec wrap" id="limits">
+  <div class="head fade"><p class="slate">Batasan</p><div><h2>Yang perlu kamu tahu dulu</h2></div></div>
+  <ol class="limits body fade">
+    <li>Semua perangkat perlu internet supaya bisa saling sinkron.</li>
+    <li>Browser di iPhone tidak membuka ISO, shutter, dan white balance manual.</li>
+    <li>Take disimpan di HP, dan di Mac kalau kamu memakainya. Tidak diunggah ke server. Naskah disimpan di database ruangan sampai ruangan ditutup.</li>
+    <li>QR dan tautan Bagikan langsung masuk tanpa izin. Jangan sampai terekam kamera.</li>
+    <li>Belum diuji di semua model HP.</li>
+  </ol>
+  <details class="specs">
+    <summary>Spesifikasi lengkap</summary>
+    <table class="tbl spec">
+      <tbody>
+        <tr class="first"><td class="g">Naskah</td><td class="k">Kecepatan</td><td class="v">60 sampai 260 kata per menit, bisa diubah saat teks berjalan.</td></tr>
+        <tr><td class="g"></td><td class="k">Penulisan</td><td class="v"><code># Judul</code> membagi adegan, <code>// catatan</code> tidak ikut terbaca, <code>[JEDA]</code> menghentikan teks.</td></tr>
+        <tr><td class="g"></td><td class="k">Statistik</td><td class="v">Jumlah kata, perkiraan durasi, dan kalimat yang lebih dari 22 kata.</td></tr>
+        <tr><td class="g"></td><td class="k">Tampilan</td><td class="v">Ukuran huruf, jarak baris, margin, cermin, dan balik vertikal untuk kaca teleprompter.</td></tr>
+        <tr class="first"><td class="g">Kamera</td><td class="k">Zoom</td><td class="v">Tombol lensa mengikuti kamera yang tersedia di HP.</td></tr>
+        <tr><td class="g"></td><td class="k">Gambar</td><td class="v">720p sampai 4K, 24, 30, atau 60 fps, kalau HP-nya mendukung.</td></tr>
+        <tr><td class="g"></td><td class="k">Suara</td><td class="v">Direkam tanpa peredam bising bawaan browser.</td></tr>
+        <tr><td class="g"></td><td class="k">Gambar kamera di Prompter</td><td class="v">Jendela kecil yang bisa dipindah. Meredup saat merekam.</td></tr>
+        <tr class="first"><td class="g">Rekaman</td><td class="k">Hitung mundur</td><td class="v">0, 3, 5, atau 10 detik.</td></tr>
+        <tr><td class="g"></td><td class="k">Jeda napas</td><td class="v">Hening 0, 2, 3, atau 5 detik sebelum teks bergerak.</td></tr>
+        <tr><td class="g"></td><td class="k">Akhir naskah</td><td class="v">Kamera tetap merekam 2, 4, atau 6 detik setelah baris terakhir.</td></tr>
+        <tr><td class="g"></td><td class="k">Take</td><td class="v">Tandai bagus atau salah ucap, beri catatan, ekspor ke CSV.</td></tr>
+        <tr><td class="g"></td><td class="k">Simpan otomatis</td><td class="v">Take masuk ke folder pilihan di Mac. Hanya di Chrome dan Edge.</td></tr>
+      </tbody>
+    </table>
+  </details>
+</section>
+
+<section class="end wrap">
+  <h2 class="fade">Coba di video kamu berikutnya.</h2>
+  <div class="get" data-get>
+    <form novalidate>
+      <label for="email2">Dapat email kalau ada yang rusak atau selesai dibetulkan.</label>
+      <div class="get-row"><input id="email2" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="kamu@email.com" aria-describedby="err2" required><button class="btn" type="submit">Ambil Prompter gratis</button></div>
+      <p class="get-err" id="err2" role="alert"></p>
+      <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="get-skip"><a class="ul" href="../app/?lang=id">Lewati, langsung buka</a></p>
+      <p class="get-note">Isinya cuma kabar soal Prompter. Balas “stop”, nanti aku hapus.</p>
+    </form>
+    <div class="get-done" tabindex="-1" hidden>
+      <p class="get-h" data-h>Sudah masuk. Sekarang ambil HP keduamu.</p>
+      <p data-p>Buka Prompter di HP ini, lalu kirim link-nya ke HP satu lagi.</p>
+      <div class="cta"><a class="btn" href="../app/?lang=id">Buka Prompter</a><button class="btn ghost" type="button" data-copy="app">Salin link untuk HP kedua</button></div>
+      <p class="get-skip"><button class="ul linkbtn" type="button" data-again hidden>Coba lagi</button></p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot"><div class="foot-in"><span>Dibuat oleh <a href="../../">Fauzul Azkia</a></span><span><a href="https://github.com/fauzulazkiaa/prompter">Kode sumber</a> · Huruf Archivo dan IBM Plex Mono · Ikon aplikasi dari <a href="https://lucide.dev">Lucide</a></span></div></footer>
+<script type="application/json" id="teks">{"bad": "Emailnya belum benar.", "fail": "Emailmu belum tersimpan, tapi Prompter tetap bisa dipakai.", "failp": "Buka sekarang, atau coba lagi emailnya sebentar lagi.", "again": "Coba lagi", "sending": "Menyimpan…", "copied": "Link disalin", "copyfail": "Salin link ini:", "inapp": "Kamu sedang di browser bawaan {app}, kameranya bisa tidak jalan. Ketuk ••• lalu buka halaman ini di Safari atau Chrome."}</script>
+<script src="../app/config.js?v=202701021600"></script>
+<script src="../landing/landing.js?v=202701021600"></script>
+<!-- Cloudflare Web Analytics: tempel skripnya di sini kalau token sudah ada. -->
+</body>
+</html>

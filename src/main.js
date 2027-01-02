@@ -7,16 +7,17 @@ import { renderCamera } from './camera.js';
 import { icon } from './icons.js';
 import { mountText } from './textview.js';
 import { mountPip } from './pip.js';
+import { tr, LANG, LOCALE, setLang } from './i18n.js';
 
 /* global __APP_VERSION__ */
 const VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 const CFG = window.PROMPTER_FIREBASE || null;
 const app = document.getElementById('app');
 const ROLE = {
-  prompter: ['Prompter', 'scroll-text'], camera: ['Kamera', 'video'], remote: ['Remote', 'gamepad-2'],
-  studio: ['Studio', 'monitor'], lobby: ['Memilih', 'ellipsis']
+  prompter: ['Prompter', 'scroll-text'], camera: [tr('Kamera'), 'video'], remote: ['Remote', 'gamepad-2'],
+  studio: ['Studio', 'monitor'], lobby: [tr('Memilih'), 'ellipsis']
 };
-const SAMPLE = 'Halo, ini naskah contoh.\n\n// Baris yang diawali dua garis miring adalah catatan arahan.\nTekan tombol rekam untuk mulai. [JEDA] Teks berhenti di penanda jeda.\n\nLanjutkan dengan tombol putar.';
+const SAMPLE = tr('@contoh');
 const DEV = new URLSearchParams(location.search).get('dev');
 const K = k => `prompter:${k}${DEV ? ':' + DEV : ''}`;
 const isDesktop = () => !(navigator.maxTouchPoints > 0) && matchMedia('(pointer:fine)').matches && innerWidth >= 900;
@@ -41,12 +42,12 @@ function offerUpdate(reload) {
   let b = document.getElementById('updbar');
   if (!b) {
     b = document.createElement('div'); b.id = 'updbar';
-    b.innerHTML = `<span>Versi baru tersedia</span><button type="button">Perbarui</button>`;
+    b.innerHTML = `<span>${tr('Versi baru tersedia')}</span><button type="button">${tr('Perbarui')}</button>`;
     document.body.appendChild(b);
   }
   const busy = () => !!(room && room.st && room.st.rec && room.st.rec.on);
   b.hidden = busy();
-  b.querySelector('button').onclick = () => { if (busy()) { toast('Tunggu sampai rekaman selesai.'); return; } reload(); };
+  b.querySelector('button').onclick = () => { if (busy()) { toast(tr('Tunggu sampai rekaman selesai.')); return; } reload(); };
   clearInterval(b._t); b._t = setInterval(() => { b.hidden = busy(); }, 1000);
 }
 checkVersion();
@@ -66,11 +67,11 @@ window.addEventListener('prompter-awake', e => {
   awakeWarned = true;
   let b = document.getElementById('awakebar');
   if (!b) { b = document.createElement('div'); b.id = 'awakebar'; document.body.appendChild(b); }
-  b.innerHTML = `<span>Browser ini tidak bisa menahan layar tetap menyala. Supaya layar tidak mati di tengah take, setel Pengaturan &gt; Layar &amp; Kecerahan &gt; Kunci Otomatis &gt; Tidak Pernah.</span><button type="button" aria-label="Tutup">OK</button>`;
+  b.innerHTML = `<span>${tr('Browser ini tidak bisa menahan layar tetap menyala. Supaya layar tidak mati di tengah take, setel Pengaturan &gt; Layar &amp; Kecerahan &gt; Kunci Otomatis &gt; Tidak Pernah.')}</span><button type="button" aria-label="${tr('Tutup')}">OK</button>`;
   b.querySelector('button').onclick = () => b.remove();
   setTimeout(() => b.remove(), 20000);
 });
-window.addEventListener('prompter-error', e => toast('Gagal sinkron · ' + e.detail));
+window.addEventListener('prompter-error', e => toast((tr('Gagal sinkron ·') + ' ') + e.detail));
 window.addEventListener('error', e => toast('Error · ' + (e.message || '')));
 window.addEventListener('unhandledrejection', e => toast('Error · ' + ((e.reason && (e.reason.code || e.reason.message)) || '')));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
@@ -113,7 +114,7 @@ function openRoom(rid) {
   sync.on('meta', v => {
     if (v && v.closed && room === r) {
       localStorage.removeItem(K('lastRoom'));
-      toast('Ruangan ini sudah ditutup.');
+      toast(tr('Ruangan ini sudah ditutup.'));
       room.close(); room = null;
       location.hash = '';
     }
@@ -213,13 +214,13 @@ function startCamWatch(r) {
     if (take !== rec.n) {
       take = rec.n; warned = {};
       expect = Object.keys(d).filter(id => d[id].role === 'camera' && d[id].cam && d[id].cam.ready && d[id].cam.armed !== false);
-      names = {}; expect.forEach(id => { names[id] = d[id].name || 'Kamera'; });
+      names = {}; expect.forEach(id => { names[id] = d[id].name || tr('Kamera'); });
     }
     if (now - (rec.at || 0) < 4000) return;
     const stale = id => d[id] && d[id].seen && now - d[id].seen > 25000;
     const bad = expect.filter(id => !d[id] || !d[id].cam || !d[id].cam.rec || stale(id));
-    r.camAlarm = bad.map(id => names[id] || 'Kamera');
-    bad.forEach(id => { if (!warned[id]) { warned[id] = 1; toast(`${names[id] || 'Kamera'} tidak merekam. Cek HP Kamera itu.`); } });
+    r.camAlarm = bad.map(id => names[id] || tr('Kamera'));
+    bad.forEach(id => { if (!warned[id]) { warned[id] = 1; toast(tr('{0} tidak merekam. Cek HP Kamera itu.', names[id] || tr('Kamera'))); } });
   }, 1000);
 }
 
@@ -244,18 +245,21 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 const goRole = role => {
-  if (room.unsaved && room.role === 'camera' && !confirm('Ada take yang belum disimpan ke Foto. Take tetap ada di galeri. Lanjut?')) return;
+  if (room.unsaved && room.role === 'camera' && !confirm(tr('Ada take yang belum disimpan ke Foto. Take tetap ada di galeri. Lanjut?'))) return;
   if (role && role !== 'pilih') { const s = getSetup() || { count: 3 }; s.role = role; setSetup(s); }
   location.hash = `${room.rid}${role ? '/' + role : ''}`;
 };
 
 // ---------- Layar awal ----------
-const ROLE_SUB = { prompter: 'Teks untuk dibaca', camera: 'Merekam video', remote: 'Kendali dari jauh', studio: 'Ruang kendali di Mac' };
-const ROLE_PRO = { prompter: 'Teks dan kendali sekaligus' };
+const ROLE_SUB = { prompter: tr('Teks untuk dibaca'), camera: tr('Merekam video'), remote: tr('Kendali dari jauh'), studio: tr('Ruang kendali di Mac') };
+const ROLE_PRO = { prompter: tr('Teks dan kendali sekaligus') };
 const roleName = (r, count) => r === 'prompter' && count === 2 ? 'Prompter Pro' : ROLE[r][0];
 const roleSub = (r, count) => r === 'prompter' && count === 2 ? ROLE_PRO.prompter : ROLE_SUB[r];
 const squircle = (r, cls = '') => `<span class="sq-ic r-${r} ${cls}">${icon(ROLE[r][1])}</span>`;
 const devIll = roles => `<div class="ill">${roles.map((r, i) => `<span class="dev ${r === 'studio' ? 'mac' : 'phone'} r-${r}" style="--i:${i}"><i>${icon(ROLE[r][1])}</i></span>`).join('')}</div>`;
+// Ganti bahasa dari layar awal. Halaman dimuat ulang supaya semua teks ikut berganti.
+const langBtn = () => `<button type="button" class="lang" data-lang="${LANG === 'id' ? 'en' : 'id'}">${LANG === 'id' ? 'English' : 'Bahasa Indonesia'}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lang]'); if (b) setLang(b.dataset.lang); });
 // Layar awal di Mac: langsung Studio, dua kolom.
 function renderStartDesk(joinCode) {
   let setup = getSetup();
@@ -267,26 +271,26 @@ function renderStartDesk(joinCode) {
   app.innerHTML = `<main class="dstart">
     <section class="dstart-l">
       <div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div>
-      <div class="hero-d">${squircle(role, 'lg')}<div><h1>${role === 'studio' ? 'Studio' : 'Prompter di Mac'}</h1><p class="muted">${role === 'studio' ? 'Ruang kendali di Mac. HP jadi kamera, layar teks, dan remote.' : 'Mac ini menampilkan teks untuk dibaca.'}</p></div></div>
-      ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} Masuk ${C.esc(C.ridCode(joinCode))}</button>` : `
+      <div class="hero-d">${squircle(role, 'lg')}<div><h1>${role === 'studio' ? 'Studio' : tr('Prompter di Mac')}</h1><p class="muted">${role === 'studio' ? tr('Ruang kendali di Mac. HP jadi kamera, layar teks, dan remote.') : tr('Mac ini menampilkan teks untuk dibaca.')}</p></div></div>
+      ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} ${tr('Masuk {0}', C.esc(C.ridCode(joinCode)))}</button>` : `
       <div class="list">
-        ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>Ruangan terakhir</span></span>${icon('chevron-right')}</button>` : ''}
-        <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>Ruangan baru</b><span>Buat kode baru</span></span>${icon('chevron-right')}</button>
+        ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>${tr('Ruangan terakhir')}</span></span>${icon('chevron-right')}</button>` : ''}
+        <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>${tr('Ruangan baru')}</b><span>${tr('Buat kode baru')}</span></span>${icon('chevron-right')}</button>
       </div>
-      <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
-      ${CFG ? '' : '<div class="banner bad">Sinkron belum aktif</div>'}
-      <button class="linkbtn" id="other">${icon(ROLE[other][1])}Pakai Mac ini sebagai ${other === 'studio' ? 'Studio' : 'Prompter'}</button>
+      <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="${tr('Kode ruangan')}" aria-label="${tr('Kode ruangan')}"><button class="btn primary" aria-label="${tr('Gabung')}">${icon('arrow-right')}</button></form>`}
+      ${CFG ? '' : `<div class="banner bad">${tr('Sinkron belum aktif')}</div>`}
+      <button class="linkbtn" id="other">${icon(ROLE[other][1])}${tr('Pakai Mac ini sebagai {0}', other === 'studio' ? 'Studio' : 'Prompter')}</button>
     </section>
     <section class="dstart-r">
-      <h2>Cara menyambungkan HP</h2>
+      <h2>${tr('Cara menyambungkan HP')}</h2>
       <ol class="dsteps">
-        <li><b>Buat ruangan di Mac</b><span>Kodenya tampil di kiri atas Studio.</span></li>
-        <li><b>Buka Prompter di tiap HP</b><span>Pilih jumlah perangkat, lalu peran Kamera, Prompter, atau Remote.</span></li>
-        <li><b>Ketik kode di HP</b><span>Mac menampilkan permintaan masuk. Ketuk Izinkan kalau 6 angkanya sama dengan di HP. Bisa juga pindai QR dari jendela Ruangan di Studio.</span></li>
+        <li><b>${tr('Buat ruangan di Mac')}</b><span>${tr('Kodenya tampil di kiri atas Studio.')}</span></li>
+        <li><b>${tr('Buka Prompter di tiap HP')}</b><span>${tr('Pilih jumlah perangkat, lalu peran Kamera, Prompter, atau Remote.')}</span></li>
+        <li><b>${tr('Ketik kode di HP')}</b><span>${tr('Mac menampilkan permintaan masuk. Ketuk Izinkan kalau 6 angkanya sama dengan di HP. Bisa juga pindai QR dari jendela Ruangan di Studio.')}</span></li>
       </ol>
       <div class="dill">${devIll(['camera', 'prompter', 'remote'])}</div>
     </section>
-    <p class="ver"><a href="../">Tentang Prompter</a> · ${C.esc(VERSION)}</p>
+    <p class="ver"><a href="${LANG === 'id' ? '../id/' : '../'}">${tr('Tentang Prompter')}</a> · ${langBtn()} · ${C.esc(VERSION)}</p>
   </main>`;
   const enter = c => { location.hash = `${c}/${role}`; if (location.hash.slice(1).toUpperCase() === `${c}/${role}`.toUpperCase()) route(); };
   const g = app.querySelector('#go'); if (g) g.onclick = () => enter(joinCode);
@@ -304,48 +308,48 @@ function renderStartDesk(joinCode) {
 // Jendela Ruangan: kode, QR, perangkat tersambung, dan aksi ruangan.
 function roomInfoHTML() {
   return `<section class="codebox">
-      <div class="codeinfo"><span class="eyebrow">Ruangan</span><div class="code">${C.esc(room.code)}</div><button class="pillbtn" data-share>${icon('share')}<span>Bagikan</span></button></div>
-      <button class="qr hidden" data-qr aria-label="Tampilkan kode QR"><span class="qr-cover">${icon('qr-code')}<span>Ketuk untuk lihat</span></span></button>
+      <div class="codeinfo"><span class="eyebrow">${tr('Ruangan')}</span><div class="code">${C.esc(room.code)}</div><button class="pillbtn" data-share>${icon('share')}<span>${tr('Bagikan')}</span></button></div>
+      <button class="qr hidden" data-qr aria-label="${tr('Tampilkan kode QR')}"><span class="qr-cover">${icon('qr-code')}<span>${tr('Ketuk untuk lihat')}</span></span></button>
     </section>
-    <p class="muted small codehint">HP lain cukup ketik kode ${C.esc(room.code)}, lalu kamu izinkan dari perangkat ini. QR dan tautan Bagikan langsung masuk tanpa izin, jadi jangan sampai terekam kamera.</p>`;
+    <p class="muted small codehint">${tr('HP lain cukup ketik kode {0}, lalu kamu izinkan dari perangkat ini. QR dan tautan Bagikan langsung masuk tanpa izin, jadi jangan sampai terekam kamera.', C.esc(room.code))}</p>`;
 }
 function bindRoomInfo(root) {
   const url = `${location.origin}${location.pathname}#${room.rid}`;
   const qrb = root.querySelector('[data-qr]');
   try { const qr = qrcode(0, 'M'); qr.addData(url); qr.make(); qrb.insertAdjacentHTML('afterbegin', qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })); } catch {}
-  qrb.onclick = () => { qrb.classList.toggle('hidden'); qrb.setAttribute('aria-label', qrb.classList.contains('hidden') ? 'Tampilkan kode QR' : 'Sembunyikan kode QR'); };
-  root.querySelector('[data-share]').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Prompter', url }); else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); } } catch {} };
+  qrb.onclick = () => { qrb.classList.toggle('hidden'); qrb.setAttribute('aria-label', qrb.classList.contains('hidden') ? tr('Tampilkan kode QR') : tr('Sembunyikan kode QR')); };
+  root.querySelector('[data-share]').onclick = async () => { try { if (navigator.share) await navigator.share({ title: 'Prompter', url }); else { await navigator.clipboard.writeText(url); toast(tr('Tautan disalin')); } } catch {} };
 }
 function closeRoomFlow() {
   const s = room.st;
-  if (s.rec && s.rec.on) { toast('Hentikan rekaman dulu sebelum menutup ruangan.'); return; }
+  if (s.rec && s.rec.on) { toast(tr('Hentikan rekaman dulu sebelum menutup ruangan.')); return; }
   confirmSheet({
-    title: `Tutup ruangan ${room.code}?`,
-    body: 'Semua perangkat keluar. Naskah, pustaka naskah, daftar take, dan data sambungan di ruangan ini dihapus. Take yang sudah ada di HP dan Mac tetap aman.',
-    yes: 'Tutup ruangan', danger: true
+    title: tr('Tutup ruangan {0}?', room.code),
+    body: tr('Semua perangkat keluar. Naskah, pustaka naskah, daftar take, dan data sambungan di ruangan ini dihapus. Take yang sudah ada di HP dan Mac tetap aman.'),
+    yes: tr('Tutup ruangan'), danger: true
   }, async () => {
-    try { await room.sync.destroy(); } catch { toast('Ruangan belum bisa ditutup. Cek koneksi lalu coba lagi.'); return; }
+    try { await room.sync.destroy(); } catch { toast(tr('Ruangan belum bisa ditutup. Cek koneksi lalu coba lagi.')); return; }
     localStorage.removeItem(K('lastRoom'));
     if (room) { room.close(); room = null; }
     location.hash = '';
-    toast('Ruangan ditutup.');
+    toast(tr('Ruangan ditutup.'));
   });
 }
 function openRoomSheet() {
   const w = document.createElement('div');
   w.className = 'modal';
-  w.innerHTML = `<div class="sheet roomsheet" role="dialog" aria-label="Ruangan">
-    <div class="sheet-h"><span></span><b>Ruangan</b><button class="ibtn" data-x aria-label="Tutup">${icon('x')}</button></div>
+  w.innerHTML = `<div class="sheet roomsheet" role="dialog" aria-label="${tr('Ruangan')}">
+    <div class="sheet-h"><span></span><b>${tr('Ruangan')}</b><button class="ibtn" data-x aria-label="${tr('Tutup')}">${icon('x')}</button></div>
     <div class="rs-cols">
       <div class="rs-a">${roomInfoHTML()}</div>
       <div class="rs-b">
-        <h2 class="sec">Tersambung</h2>
+        <h2 class="sec">${tr('Tersambung')}</h2>
         <section class="card"><div data-devs></div>
-          <label class="rename">${icon('pencil')}<input data-name maxlength="24" value="${C.esc(room.name)}" aria-label="Nama perangkat"></label></section>
+          <label class="rename">${icon('pencil')}<input data-name maxlength="24" value="${C.esc(room.name)}" aria-label="${tr('Nama perangkat')}"></label></section>
         <div class="list actions">
-          <button class="row" data-prompter><span class="sq-ic sm r-prompter">${icon('scroll-text')}</span><span class="row-t"><b>Pakai Mac ini sebagai Prompter</b></span>${icon('chevron-right')}</button>
-          <button class="row" data-leave><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
-          <button class="row" data-closeroom><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>Tutup ruangan</b><span>Hapus naskah dan data ruangan untuk semua perangkat</span></span>${icon('chevron-right')}</button>
+          <button class="row" data-prompter><span class="sq-ic sm r-prompter">${icon('scroll-text')}</span><span class="row-t"><b>${tr('Pakai Mac ini sebagai Prompter')}</b></span>${icon('chevron-right')}</button>
+          <button class="row" data-leave><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>${tr('Keluar dari ruangan')}</b></span>${icon('chevron-right')}</button>
+          <button class="row" data-closeroom><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>${tr('Tutup ruangan')}</b><span>${tr('Hapus naskah dan data ruangan untuk semua perangkat')}</span></span>${icon('chevron-right')}</button>
         </div>
       </div>
     </div></div>`;
@@ -381,28 +385,28 @@ function renderStart(joinCode) {
     let body = '';
     const dots = desk ? '' : `<div class="steps">${['count', 'role', 'room'].map(s => `<i class="${s === step ? 'on' : ''}"></i>`).join('')}</div>`;
     if (step === 'count') {
-      body = `<h1>Berapa perangkat?</h1>
+      body = `<h1>${tr('Berapa perangkat?')}</h1>
         <div class="setups">
-          <button class="setup" data-count="2">${devIll(['prompter', 'camera'])}<span class="setup-t"><b>2 perangkat</b><span>Prompter Pro + Kamera</span></span>${icon('chevron-right')}</button>
-          <button class="setup" data-count="3">${devIll(['prompter', 'camera', 'remote'])}<span class="setup-t"><b>3 perangkat</b><span>Prompter + Kamera + Remote</span></span>${icon('chevron-right')}</button>
+          <button class="setup" data-count="2">${devIll(['prompter', 'camera'])}<span class="setup-t"><b>${tr('2 perangkat')}</b><span>${tr('Prompter Pro + Kamera')}</span></span>${icon('chevron-right')}</button>
+          <button class="setup" data-count="3">${devIll(['prompter', 'camera', 'remote'])}<span class="setup-t"><b>${tr('3 perangkat')}</b><span>${tr('Prompter + Kamera + Remote')}</span></span>${icon('chevron-right')}</button>
         </div>
-        <p class="hint">${icon('monitor')}Punya Mac? Buka di Mac untuk Studio.</p>`;
+        <p class="hint">${icon('monitor')}${tr('Punya Mac? Buka di Mac untuk Studio.')}</p>`;
     } else if (step === 'role') {
       const opts = desk ? ['studio', 'prompter'] : (count === 2 ? ['prompter', 'camera'] : ['prompter', 'camera', 'remote']);
-      body = `${desk ? '' : `<button class="back" data-back aria-label="Kembali">${icon('chevron-left')}</button>`}<h1>${desk ? 'Mac ini sebagai' : 'HP ini sebagai'}</h1>
+      body = `${desk ? '' : `<button class="back" data-back aria-label="${tr('Kembali')}">${icon('chevron-left')}</button>`}<h1>${desk ? tr('Mac ini sebagai') : tr('HP ini sebagai')}</h1>
         <div class="list">${opts.map(r => `<button class="row" data-role="${r}">${squircle(r)}<span class="row-t"><b>${roleName(r, count)}</b><span>${roleSub(r, count)}</span></span>${icon('chevron-right')}</button>`).join('')}</div>`;
     } else {
-      body = `<button class="back" data-back aria-label="Kembali">${icon('chevron-left')}</button>
-        <div class="hero">${squircle(role, 'lg')}<h1>${roleName(role, count)}</h1>${desk ? '' : `<span class="pill-muted">${count} perangkat</span>`}</div>
-        ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} Masuk ${C.esc(C.ridCode(joinCode))}</button>` : `
+      body = `<button class="back" data-back aria-label="${tr('Kembali')}">${icon('chevron-left')}</button>
+        <div class="hero">${squircle(role, 'lg')}<h1>${roleName(role, count)}</h1>${desk ? '' : `<span class="pill-muted">${tr('{0} perangkat', count)}</span>`}</div>
+        ${joinCode ? `<button class="btn primary wide" id="go">${icon('log-in')} ${tr('Masuk {0}', C.esc(C.ridCode(joinCode)))}</button>` : `
         <div class="list">
-          ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>Ruangan terakhir</span></span>${icon('chevron-right')}</button>` : ''}
-          <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>Ruangan baru</b><span>Buat kode baru</span></span>${icon('chevron-right')}</button>
+          ${last && C.validRid(last) ? `<button class="row" id="last"><span class="sq-ic r-gray">${icon('history')}</span><span class="row-t"><b>${C.esc(C.ridCode(last))}</b><span>${tr('Ruangan terakhir')}</span></span>${icon('chevron-right')}</button>` : ''}
+          <button class="row" id="create"><span class="sq-ic r-green">${icon('plus')}</span><span class="row-t"><b>${tr('Ruangan baru')}</b><span>${tr('Buat kode baru')}</span></span>${icon('chevron-right')}</button>
         </div>
-        <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="Kode ruangan" aria-label="Kode ruangan"><button class="btn primary" aria-label="Gabung">${icon('arrow-right')}</button></form>`}
-        ${CFG ? '' : '<div class="banner bad">Sinkron belum aktif</div>'}`;
+        <form id="join" class="join"><input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="8" placeholder="${tr('Kode ruangan')}" aria-label="${tr('Kode ruangan')}"><button class="btn primary" aria-label="${tr('Gabung')}">${icon('arrow-right')}</button></form>`}
+        ${CFG ? '' : `<div class="banner bad">${tr('Sinkron belum aktif')}</div>`}`;
     }
-    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver"><a href="../">Tentang Prompter</a> · ${C.esc(VERSION)}</p></main>`;
+    app.innerHTML = `<main class="start">${dots}<div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody">${body}</div><p class="ver"><a href="${LANG === 'id' ? '../id/' : '../'}">${tr('Tentang Prompter')}</a> · ${langBtn()} · ${C.esc(VERSION)}</p></main>`;
     document.body.className = 'is-start';
     app.querySelectorAll('[data-count]').forEach(b => b.onclick = () => { count = +b.dataset.count; step = 'role'; draw(); });
     app.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { role = b.dataset.role; setSetup({ count, role }); step = 'room'; draw(); });
@@ -426,7 +430,7 @@ function renderStart(joinCode) {
 function header(extra = '') {
   const [, ic] = ROLE[room.role] || ROLE.lobby;
   return `<header class="bar">
-    <button class="chip" data-nav="pilih" aria-label="Ganti peran"><span class="chip-ic r-${room.role}">${icon(ic)}</span><span>${C.esc(room.code)}</span></button>
+    <button class="chip" data-nav="pilih" aria-label="${tr('Ganti peran')}"><span class="chip-ic r-${room.role}">${icon(ic)}</span><span>${C.esc(room.code)}</span></button>
     <span class="conn" data-conn></span>
     <span class="spacer"></span>${extra}
   </header>`;
@@ -437,8 +441,8 @@ function bindHeader(root) {
     const k = room.sync.mode === 'local' ? 'bad' : (room.connected ? 'ok' : 'off');
     c.className = 'conn ' + k;
     const lost = k === 'off' && room.everConnected;
-    c.innerHTML = `${icon(k === 'ok' ? 'wifi' : 'wifi-off')}<span>${k === 'ok' ? n : k === 'bad' ? 'Lokal' : lost ? 'Putus' : '…'}</span>`;
-    c.title = k === 'ok' ? `Tersambung, ${n} perangkat` : k === 'bad' ? 'Tidak tersinkron' : lost ? 'Koneksi putus' : 'Menyambung';
+    c.innerHTML = `${icon(k === 'ok' ? 'wifi' : 'wifi-off')}<span>${k === 'ok' ? n : k === 'bad' ? tr('Lokal') : lost ? tr('Putus') : '…'}</span>`;
+    c.title = k === 'ok' ? tr('Tersambung, {0} perangkat', n) : k === 'bad' ? tr('Tidak tersinkron') : lost ? tr('Koneksi putus') : tr('Menyambung');
     c.setAttribute('role', 'status'); c.setAttribute('aria-label', c.title);
   });
   upd();
@@ -450,10 +454,10 @@ function healthTags(c) {
   const h = (c && c.health) || {};
   const out = [];
   if (h.batt != null) out.push(`<span class="tag ${h.batt < 20 && !h.chg ? 'warn' : ''}">${icon(h.chg ? 'battery-charging' : h.batt < 20 ? 'battery-low' : 'battery')}${h.batt}%</span>`);
-  else if (c && c.ready) out.push(`<span class="tag dim" title="Browser di HP ini tidak memberi tahu sisa baterai">${icon('battery')}—</span>`);
+  else if (c && c.ready) out.push(`<span class="tag dim" title="${tr('Browser di HP ini tidak memberi tahu sisa baterai')}">${icon('battery')}—</span>`);
   if (h.free != null) out.push(`<span class="tag ${h.free < 2e9 ? 'warn' : ''}">${icon('hard-drive')}${gb(h.free)}</span>`);
-  if (h.noAudio) out.push(`<span class="tag warn" title="Take terakhir tanpa suara. Tes mic di HP kamera.">${icon('mic-off')}Tanpa suara</span>`);
-  else if (h.mic) out.push(`<span class="tag ${h.ext ? 'ok' : ''}" title="${C.esc(h.mic)}">${icon('mic')}${h.ext ? 'Eksternal' : 'Bawaan'}</span>`);
+  if (h.noAudio) out.push(`<span class="tag warn" title="${tr('Take terakhir tanpa suara. Tes mic di HP kamera.')}">${icon('mic-off')}${tr('Tanpa suara')}</span>`);
+  else if (h.mic) out.push(`<span class="tag ${h.ext ? 'ok' : ''}" title="${C.esc(h.mic)}">${icon('mic')}${h.ext ? tr('Eksternal') : tr('Bawaan')}</span>`);
   return out.join('');
 }
 const STALE = 25000;
@@ -465,22 +469,22 @@ function devicesHTML(opts = {}) {
   return `<ul class="devs">${ids.map(id => {
     const x = d[id], [lab, ic] = ROLE[x.role] || ROLE.lobby;
     const gone = id !== room.id && isStale(x);
-    const st = gone ? '<span class="tag warn">Terputus</span>' : x.role === 'camera' && x.cam ? (x.cam.rec ? '<span class="tag rec">REC</span>' : x.cam.ready ? `<span class="tag">${C.esc(x.cam.fmt || '')}</span>` : '<span class="tag warn">Kamera mati</span>') : '';
-    const old = x.v && x.v !== VERSION ? '<span class="tag warn">Versi lama</span>' : '';
-    const rm = opts.removable && id !== room.id ? `<button class="ibtn sm devrm" data-rmdev="${C.esc(id)}" aria-label="Hapus ${C.esc(x.name || 'perangkat')} dari ruangan" title="Hapus dari ruangan">${icon('x')}</button>` : '';
-    return `<li class="${gone ? 'stale' : ''}"><span class="sq-ic sm r-${x.role || 'lobby'}">${icon(ic)}</span><span class="dn"><b>${C.esc(x.name || 'Perangkat')}${id === room.id ? ' <em>· ini</em>' : ''}</b><span class="dtags">${st}${old}${x.role === 'camera' && !gone ? healthTags(x.cam) : ''}</span></span><span class="dr">${lab}</span>${rm}</li>`;
+    const st = gone ? `<span class="tag warn">${tr('Terputus')}</span>` : x.role === 'camera' && x.cam ? (x.cam.rec ? '<span class="tag rec">REC</span>' : x.cam.ready ? `<span class="tag">${C.esc(x.cam.fmt || '')}</span>` : `<span class="tag warn">${tr('Kamera mati')}</span>`) : '';
+    const old = x.v && x.v !== VERSION ? `<span class="tag warn">${tr('Versi lama')}</span>` : '';
+    const rm = opts.removable && id !== room.id ? `<button class="ibtn sm devrm" data-rmdev="${C.esc(id)}" aria-label="${tr('Hapus {0} dari ruangan', C.esc(x.name || tr('perangkat')))}" title="${tr('Hapus dari ruangan')}">${icon('x')}</button>` : '';
+    return `<li class="${gone ? 'stale' : ''}"><span class="sq-ic sm r-${x.role || 'lobby'}">${icon(ic)}</span><span class="dn"><b>${C.esc(x.name || tr('Perangkat'))}${id === room.id ? ` <em>${tr('· ini')}</em>` : ''}</b><span class="dtags">${st}${old}${x.role === 'camera' && !gone ? healthTags(x.cam) : ''}</span></span><span class="dr">${lab}</span>${rm}</li>`;
   }).join('')}</ul>`;
 }
 // Hapus perangkat dari ruangan, dengan konfirmasi. Perangkat yang masih terbuka akan muncul lagi sendiri.
 function removeDeviceFlow(id) {
   const x = (room.devices || {})[id];
   if (!x || id === room.id) return;
-  if (x.role === 'camera' && x.cam && x.cam.rec) { toast('Kamera ini sedang merekam. Hentikan rekaman dulu.'); return; }
+  if (x.role === 'camera' && x.cam && x.cam.rec) { toast(tr('Kamera ini sedang merekam. Hentikan rekaman dulu.')); return; }
   confirmSheet({
-    title: `Hapus ${x.name || 'perangkat'} dari ruangan?`,
-    body: 'Perangkat ini hilang dari daftar dan dari deretan kamera. Kalau HP-nya ternyata masih membuka Prompter, ia akan muncul lagi sendiri.',
-    yes: 'Hapus', danger: true, ic: 'trash-2'
-  }, () => { room.sync.removeDevice(id).then(() => toast(`${x.name || 'Perangkat'} dihapus dari ruangan.`)); });
+    title: tr('Hapus {0} dari ruangan?', x.name || tr('perangkat')),
+    body: tr('Perangkat ini hilang dari daftar dan dari deretan kamera. Kalau HP-nya ternyata masih membuka Prompter, ia akan muncul lagi sendiri.'),
+    yes: tr('Hapus'), danger: true, ic: 'trash-2'
+  }, () => { room.sync.removeDevice(id).then(() => toast(tr('{0} dihapus dari ruangan.', x.name || tr('Perangkat')))); });
 }
 function bindDevRemove(root) {
   root.addEventListener('click', e => { const b = e.target.closest('[data-rmdev]'); if (b) removeDeviceFlow(b.dataset.rmdev); });
@@ -490,7 +494,7 @@ function cameraCount() { return cameras().length; }
 function cameraStatusHTML() {
   return cameras().map(c => {
     const k = c.cam && c.cam.rec ? 'rec' : c.cam && c.cam.ready ? (c.cam.armed === false ? 'off' : 'ok') : 'off';
-    return `<span class="camstat ${k}">${icon(c.cam && c.cam.armed === false ? 'video-off' : 'video')}<span>${C.esc(c.name || 'Kamera')}</span>${k === 'rec' ? '<b>REC</b>' : c.cam && c.cam.ready ? `<b>${C.esc(c.cam.fmt || '')}</b>` : '<b>—</b>'}</span>`;
+    return `<span class="camstat ${k}">${icon(c.cam && c.cam.armed === false ? 'video-off' : 'video')}<span>${C.esc(c.name || tr('Kamera'))}</span>${k === 'rec' ? '<b>REC</b>' : c.cam && c.cam.ready ? `<b>${C.esc(c.cam.fmt || '')}</b>` : '<b>—</b>'}</span>`;
   }).join('');
 }
 const linkRec = () => localStorage.getItem(K('linkRec')) !== '0';
@@ -521,63 +525,63 @@ async function pickScene(i) {
 function markGood(n) {
   const rows = Object.values(room.takes || {}).filter(t => t && !t.del);
   const t = n != null ? room.takes[n] : rows.sort((a, b) => b.n - a.n)[0];
-  if (!t) { toast('Belum ada take'); return; }
+  if (!t) { toast(tr('Belum ada take')); return; }
   const v = !t.good;
   room.sync.update('takes', { [`${t.n}/good`]: v });
-  toast(v ? `Take ${t.n} ditandai bagus` : `Tanda take ${t.n} dihapus`);
+  toast(v ? tr('Take {0} ditandai bagus', t.n) : tr('Tanda take {0} dihapus', t.n));
 }
 function markFlub() {
   const r = room.st.rec || {};
-  if (!r.on) { toast('Penanda salah ucap dipakai saat merekam'); return; }
+  if (!r.on) { toast(tr('Penanda salah ucap dipakai saat merekam')); return; }
   const ms = Math.max(0, Math.round(room.sync.now() - r.at));
   room.sync.update('takes', { [`${r.n}/marks/m${ms}`]: ms });
-  toast(`Salah ucap ditandai di ${C.fmtDur(ms)}`);
+  toast(tr('Salah ucap ditandai di {0}', C.fmtDur(ms)));
 }
 function scenesHTML() {
   const sc = room.parsed.scenes;
   if (!sc.length) return '';
   const cur = curScene();
-  return `<div class="scenes" data-scenes><button class="sc ${cur < 0 ? 'on' : ''}" data-act="scene" data-i="-1">Semua</button>${sc.map((x, i) => `<button class="sc ${cur === i ? 'on' : ''}" data-act="scene" data-i="${i}"><b>${C.sceneLabel(i)}</b>${C.esc(x.title)}</button>`).join('')}</div>`;
+  return `<div class="scenes" data-scenes><button class="sc ${cur < 0 ? 'on' : ''}" data-act="scene" data-i="-1">${tr('Semua')}</button>${sc.map((x, i) => `<button class="sc ${cur === i ? 'on' : ''}" data-act="scene" data-i="${i}"><b>${C.sceneLabel(i)}</b>${C.esc(x.title)}</button>`).join('')}</div>`;
 }
 
 function controlsHTML({ withScript = true, withView = true, compact = false } = {}) {
   return `<div class="ctl ${compact ? 'compact' : ''}">
     <div class="ctl-a">
     <div class="camstats" data-camstat></div>
-    <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}Rekam</button><button data-act="mode-practice">${icon('graduation-cap')}Latihan</button></div>
+    <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}${tr('Rekam')}</button><button data-act="mode-practice">${icon('graduation-cap')}${tr('Latihan')}</button></div>
     <div data-scenebox></div>
     <div class="transport">
-      <button class="tbtn" data-act="para-prev" aria-label="Paragraf sebelumnya">${icon('skip-back')}</button>
-      <button class="tbtn" data-act="back" aria-label="Mundur 5 detik">${icon('rotate-ccw')}</button>
-      <button class="bigbtn" data-act="main" aria-label="Rekam atau mulai"></button>
-      <button class="tbtn" data-act="fwd" aria-label="Maju 5 detik">${icon('rotate-cw')}</button>
-      <button class="tbtn" data-act="para-next" aria-label="Paragraf berikutnya">${icon('skip-forward')}</button>
+      <button class="tbtn" data-act="para-prev" aria-label="${tr('Paragraf sebelumnya')}">${icon('skip-back')}</button>
+      <button class="tbtn" data-act="back" aria-label="${tr('Mundur 5 detik')}">${icon('rotate-ccw')}</button>
+      <button class="bigbtn" data-act="main" aria-label="${tr('Rekam atau mulai')}"></button>
+      <button class="tbtn" data-act="fwd" aria-label="${tr('Maju 5 detik')}">${icon('rotate-cw')}</button>
+      <button class="tbtn" data-act="para-next" aria-label="${tr('Paragraf berikutnya')}">${icon('skip-forward')}</button>
     </div>
-    <div class="subtrans"><button class="pillbtn" data-act="text" aria-label="Jalankan atau jeda teks"></button><span class="mini" data-out="left"></span><button class="pillbtn" data-act="good" aria-label="Tandai take terakhir bagus">${icon('star')}Bagus</button></div>
-    <input class="scrub" type="range" data-in="pos" min="0" max="1000" value="0" aria-label="Posisi">
+    <div class="subtrans"><button class="pillbtn" data-act="text" aria-label="${tr('Jalankan atau jeda teks')}"></button><span class="mini" data-out="left"></span><button class="pillbtn" data-act="good" aria-label="${tr('Tandai take terakhir bagus')}">${icon('star')}${tr('Bagus')}</button></div>
+    <input class="scrub" type="range" data-in="pos" min="0" max="1000" value="0" aria-label="${tr('Posisi')}">
     </div>
     <div class="ctl-b">
     <div class="group">
       <div class="steprow">
-        <span class="stp-ic" title="Kecepatan">${icon('gauge')}<span>Kecepatan</span></span>
-        <button class="sq" data-act="slower" aria-label="Lebih lambat">${icon('minus')}</button>
-        <span class="val"><b data-out="wpm">130</b><small>kpm</small></span>
-        <button class="sq" data-act="faster" aria-label="Lebih cepat">${icon('plus')}</button>
+        <span class="stp-ic" title="${tr('Kecepatan')}">${icon('gauge')}<span>${tr('Kecepatan')}</span></span>
+        <button class="sq" data-act="slower" aria-label="${tr('Lebih lambat')}">${icon('minus')}</button>
+        <span class="val"><b data-out="wpm">130</b><small>${tr('kpm')}</small></span>
+        <button class="sq" data-act="faster" aria-label="${tr('Lebih cepat')}">${icon('plus')}</button>
       </div>
       ${withView ? `<div class="steprow">
-        <span class="stp-ic" title="Ukuran huruf">${icon('type')}<span>Huruf</span></span>
-        <button class="sq" data-act="fontdown" aria-label="Huruf lebih kecil">${icon('minus')}</button>
+        <span class="stp-ic" title="${tr('Ukuran huruf')}">${icon('type')}<span>${tr('Huruf')}</span></span>
+        <button class="sq" data-act="fontdown" aria-label="${tr('Huruf lebih kecil')}">${icon('minus')}</button>
         <span class="val"><b data-out="font">44</b><small>pt</small></span>
-        <button class="sq" data-act="fontup" aria-label="Huruf lebih besar">${icon('plus')}</button>
+        <button class="sq" data-act="fontup" aria-label="${tr('Huruf lebih besar')}">${icon('plus')}</button>
       </div>` : ''}
     </div>
     <div class="iconrow">
-      <button class="ibtn" data-act="reset" aria-label="Ke awal" title="Ke awal">${icon('chevrons-up')}</button>
-      ${withView ? `<button class="ibtn" data-act="mirror" aria-label="Cermin" title="Cermin">${icon('flip-horizontal-2')}</button>` : ''}
-      <button class="ibtn" data-act="cd" aria-label="Hitung mundur" title="Hitung mundur">${icon('timer')}<small data-out="cd"></small></button>
-      <button class="ibtn" data-act="link" aria-label="Tombol utama ikut merekam" title="Tombol utama ikut merekam" data-linkbtn>${icon('link')}</button>
+      <button class="ibtn" data-act="reset" aria-label="${tr('Ke awal')}" title="${tr('Ke awal')}">${icon('chevrons-up')}</button>
+      ${withView ? `<button class="ibtn" data-act="mirror" aria-label="${tr('Cermin')}" title="${tr('Cermin')}">${icon('flip-horizontal-2')}</button>` : ''}
+      <button class="ibtn" data-act="cd" aria-label="${tr('Hitung mundur')}" title="${tr('Hitung mundur')}">${icon('timer')}<small data-out="cd"></small></button>
+      <button class="ibtn" data-act="link" aria-label="${tr('Tombol utama ikut merekam')}" title="${tr('Tombol utama ikut merekam')}" data-linkbtn>${icon('link')}</button>
     </div>
-    ${withScript ? `<button class="pillbtn edbtn" data-act="script" aria-label="Edit naskah">${icon('square-pen')}Edit naskah</button>` : ''}
+    ${withScript ? `<button class="pillbtn edbtn" data-act="script" aria-label="${tr('Edit naskah')}">${icon('square-pen')}${tr('Edit naskah')}</button>` : ''}
     </div>
   </div>`;
 }
@@ -606,7 +610,7 @@ function doAct(act, el) {
     case 'script': return openEditor();
     case 'good': return markGood();
     case 'flub': return markFlub();
-    case 'mirror-quick': room.sync.update('view', { mirror: !v.mirror }); toast(!v.mirror ? 'Cermin aktif' : 'Cermin mati'); return;
+    case 'mirror-quick': room.sync.update('view', { mirror: !v.mirror }); toast(!v.mirror ? tr('Cermin aktif') : tr('Cermin mati')); return;
     case 'practice': return togglePractice();
     case 'mode-rec': return practice() && togglePractice();
     case 'mode-practice': return !practice() && togglePractice();
@@ -638,7 +642,7 @@ function bindControls(root) {
     });
     root.querySelectorAll('[data-act="text"]').forEach(t => {
       // Di Studio labelnya jelas: tombol rekam sudah menjalankan teks, tombol ini untuk jeda atau mencoba teks tanpa merekam.
-      const lab = t.closest('.sbar') ? (recOn ? (s.playing ? 'Jeda teks' : 'Lanjut teks') : (s.playing ? 'Jeda teks' : 'Coba teks')) : 'Teks';
+      const lab = t.closest('.sbar') ? (recOn ? (s.playing ? tr('Jeda teks') : tr('Lanjut teks')) : (s.playing ? tr('Jeda teks') : tr('Coba teks'))) : tr('Teks');
       t.innerHTML = t.classList.contains('pb') ? icon(s.playing ? 'pause' : 'play') : `${icon(s.playing ? 'pause' : 'play')}<span>${lab}</span>`;
       t.hidden = !recMode() && !recOn;
     });
@@ -668,7 +672,7 @@ function bindControls(root) {
     if (pos && !posBusy) pos.value = Math.round(p * 1000);
     root.querySelectorAll('[data-out="left"]').forEach(left => {
       const cv = C.cdView(s, now);
-      left.textContent = cv ? (cv.breath ? 'Napas' : `${cv.num}`) : (s.rec && s.rec.on ? `● ${C.fmtDur(now - s.rec.at)}` : `−${C.fmtDur((1 - p) / C.rate(s, room.words) * 1000)}`);
+      left.textContent = cv ? (cv.breath ? tr('Napas') : `${cv.num}`) : (s.rec && s.rec.on ? `● ${C.fmtDur(now - s.rec.at)}` : `−${C.fmtDur((1 - p) / C.rate(s, room.words) * 1000)}`);
       left.classList.toggle('red', !!(s.rec && s.rec.on));
     });
     raf = requestAnimationFrame(loop);
@@ -681,16 +685,16 @@ function bindControls(root) {
 function precheck() {
   const out = [];
   const cams = Object.entries(room.devices || {}).filter(([, x]) => x.role === 'camera');
-  Object.entries(room.devices || {}).forEach(([, x]) => { if (x.role === 'prompter' && x.awake === false) out.push([x.name || 'Prompter', 'sun-dim', 'Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini']); });
+  Object.entries(room.devices || {}).forEach(([, x]) => { if (x.role === 'prompter' && x.awake === false) out.push([x.name || 'Prompter', 'sun-dim', tr('Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini')]); });
   cams.forEach(([id, c]) => {
-    const nm = c.name || 'Kamera', cam = c.cam || {}, h = cam.health || {};
-    if (cam.armed === false) { out.push([nm, 'video-off', 'Tidak ikut merekam (sakelar Ikut merekam mati)', id]); return; }
-    if (!cam.ready) out.push([nm, 'video-off', 'Kamera belum menyala. Buka halaman Kamera di HP itu']);
-    if (cam.store === false) out.push([nm, 'hard-drive', 'Tidak bisa menyimpan take di HP. Take hilang kalau halaman tertutup sebelum terkirim ke Mac']);
-    if (h.free != null && h.free < 2e9) out.push([nm, 'hard-drive', `Memori tinggal ${gb(h.free)}`]);
-    if (h.batt != null && h.batt < 20 && !h.chg) out.push([nm, 'battery-low', `Baterai ${h.batt}%`]);
-    if (room.opts.needExtMic && cam.ready && !h.ext) out.push([nm, 'mic-off', 'Mikrofon eksternal belum tersambung']);
-    if (c.awake === false) out.push([nm, 'sun-dim', 'Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini']);
+    const nm = c.name || tr('Kamera'), cam = c.cam || {}, h = cam.health || {};
+    if (cam.armed === false) { out.push([nm, 'video-off', tr('Tidak ikut merekam (sakelar Ikut merekam mati)'), id]); return; }
+    if (!cam.ready) out.push([nm, 'video-off', tr('Kamera belum menyala. Buka halaman Kamera di HP itu')]);
+    if (cam.store === false) out.push([nm, 'hard-drive', tr('Tidak bisa menyimpan take di HP. Take hilang kalau halaman tertutup sebelum terkirim ke Mac')]);
+    if (h.free != null && h.free < 2e9) out.push([nm, 'hard-drive', tr('Memori tinggal {0}', gb(h.free))]);
+    if (h.batt != null && h.batt < 20 && !h.chg) out.push([nm, 'battery-low', tr('Baterai {0}%', h.batt)]);
+    if (room.opts.needExtMic && cam.ready && !h.ext) out.push([nm, 'mic-off', tr('Mikrofon eksternal belum tersambung')]);
+    if (c.awake === false) out.push([nm, 'sun-dim', tr('Layar bisa mati sendiri. Matikan Kunci Otomatis di HP ini')]);
     ((room.vision || {})[id] || []).forEach(([ic, t]) => out.push([nm, ic, t]));
   });
   return out;
@@ -703,7 +707,7 @@ function armCams(ids) {
   return Object.keys(patch).length ? room.sync.update('devices', patch) : Promise.resolve();
 }
 // Lembar konfirmasi sederhana: judul, penjelasan, Batal dan satu tombol aksi.
-function confirmSheet({ title, body, yes, no = 'Batal', danger = false, ic = 'triangle-alert' }, onYes, onNo) {
+function confirmSheet({ title, body, yes, no = tr('Batal'), danger = false, ic = 'triangle-alert' }, onYes, onNo) {
   const w = document.createElement('div');
   w.className = 'modal';
   w.innerHTML = `<div class="sheet alert" role="alertdialog" aria-label="${C.esc(title)}"><div class="alert-ic">${icon(ic)}</div><b>${C.esc(title)}</b>${body ? `<p class="muted">${body}</p>` : ''}
@@ -717,7 +721,7 @@ function confirmSheet({ title, body, yes, no = 'Batal', danger = false, ic = 'tr
 
 // ---------- Izin bergabung ----------
 const REQ_TTL = 3 * 60000;
-const ROLE_LABEL = r => (ROLE[r] ? ROLE[r][0] : 'perangkat');
+const ROLE_LABEL = r => (ROLE[r] ? ROLE[r][0] : tr('perangkat'));
 const asked = {};
 // Di perangkat yang sudah di ruangan: tampilkan permintaan masuk.
 function askJoin(r, lobby, all) {
@@ -736,16 +740,16 @@ function askJoin(r, lobby, all) {
     asked[id] = { close() {} };
     const digits = await checkDigits(q.pub).catch(() => '');
     if (!asked[id]) return;
-    const many = live.length > 1 ? `<br><b class="warnt">Ada ${live.length} permintaan sekaligus. Izinkan hanya yang angkanya cocok.</b>` : '';
+    const many = live.length > 1 ? `<br><b class="warnt">${tr('Ada {0} permintaan sekaligus. Izinkan hanya yang angkanya cocok.', live.length)}</b>` : '';
     asked[id] = confirmSheet({
       ic: 'user-plus',
-      title: `${q.name || 'Perangkat'} mau masuk sebagai ${ROLE_LABEL(q.role)}`,
-      body: `Izinkan hanya kalau angka di layar perangkat itu sama dengan <b class="pairdigits">${C.esc(digits)}</b>.${many}`,
-      yes: 'Izinkan', no: 'Tolak'
+      title: tr('{0} mau masuk sebagai {1}', q.name || tr('Perangkat'), ROLE_LABEL(q.role)),
+      body: `${tr('Izinkan hanya kalau angka di layar perangkat itu sama dengan')} <b class="pairdigits">${C.esc(digits)}</b>.${many}`,
+      yes: tr('Izinkan'), no: tr('Tolak')
     }, async () => {
       delete asked[id];
-      try { await lobby.answer(id, await seal(q.pub, r.rid)); toast(`${q.name || 'Perangkat'} diizinkan masuk.`); }
-      catch { toast('Izin belum terkirim. Cek koneksi lalu minta perangkat itu mencoba lagi.'); }
+      try { await lobby.answer(id, await seal(q.pub, r.rid)); toast(tr('{0} diizinkan masuk.', q.name || tr('Perangkat'))); }
+      catch { toast(tr('Izin belum terkirim. Cek koneksi lalu minta perangkat itu mencoba lagi.')); }
     }, () => { delete asked[id]; lobby.answer(id, { deny: true }).catch(() => {}); });
   });
 }
@@ -756,7 +760,7 @@ function renderJoin(code, role) {
   const back = () => { location.hash = ''; };
   const shell = inner => { app.innerHTML = `<main class="start"><div class="brand"><span class="logo">${icon('scroll-text')}</span>Prompter</div><div class="stepbody join-wait">${inner}</div></main>`; };
   if (!pairSupported()) {
-    shell(`<h1>Tidak bisa minta izin</h1><p class="muted">Browser ini tidak mendukung sambungan aman. Pindai QR dari perangkat yang sudah di ruangan.</p><button class="btn wide" data-back>Kembali</button>`);
+    shell(`<h1>${tr('Tidak bisa minta izin')}</h1><p class="muted">${tr('Browser ini tidak mendukung sambungan aman. Pindai QR dari perangkat yang sudah di ruangan.')}</p><button class="btn wide" data-back>${tr('Kembali')}</button>`);
     app.querySelector('[data-back]').onclick = back; return;
   }
   const lobby = createLobby(code, CFG);
@@ -766,33 +770,33 @@ function renderJoin(code, role) {
     const pair = await newPair();
     const digits = await checkDigits(pair.pub);
     shell(`<span class="sq-ic lg r-${role}">${icon(ROLE[role] ? ROLE[role][1] : 'log-in')}</span>
-      <h1>Minta izin masuk ${C.esc(code)}</h1>
-      <p class="muted">Buka Prompter di perangkat yang sudah ada di ruangan ini, lalu ketuk <b>Izinkan</b>. Pastikan angkanya sama:</p>
-      <div class="pairdigits big" aria-label="Angka pencocokan">${C.esc(digits)}</div>
-      <p class="muted small" data-st>Menunggu izin…</p>
-      <button class="btn wide" data-back>Batal</button>`);
+      <h1>${tr('Minta izin masuk {0}', C.esc(code))}</h1>
+      <p class="muted">${tr('Buka Prompter di perangkat yang sudah ada di ruangan ini, lalu ketuk')} <b>${tr('Izinkan')}</b>${tr('. Pastikan angkanya sama:')}</p>
+      <div class="pairdigits big" aria-label="${tr('Angka pencocokan')}">${C.esc(digits)}</div>
+      <p class="muted small" data-st>${tr('Menunggu izin…')}</p>
+      <button class="btn wide" data-back>${tr('Batal')}</button>`);
     app.querySelector('[data-back]').onclick = back;
     const st = app.querySelector('[data-st]');
-    slow = setTimeout(() => { st.textContent = 'Belum ada jawaban. Pastikan kodenya benar dan perangkat di ruangan sedang membuka Prompter. Ruangan dari versi sebelum 27 Desember tidak bisa dimasuki lagi: buat ruangan baru.'; }, 40000);
+    slow = setTimeout(() => { st.textContent = tr('Belum ada jawaban. Pastikan kodenya benar dan perangkat di ruangan sedang membuka Prompter. Ruangan dari versi sebelum 27 Desember tidak bisa dimasuki lagi: buat ruangan baru.'); }, 40000);
     req = lobby.request({ name: C.deviceName().slice(0, 40), role, pub: pair.pub }, async ok => {
       if (done) return;
-      if (ok.deny) { done = true; st.textContent = 'Permintaan ditolak.'; req.cancel(); return; }
+      if (ok.deny) { done = true; st.textContent = tr('Permintaan ditolak.'); req.cancel(); return; }
       try {
         const rid = await unseal(pair.kp, ok);
         if (!C.validRid(rid) || C.ridCode(rid) !== code) throw new Error('bad');
         done = true; req.cancel();
         location.hash = `${rid}/${role}`;
-      } catch { st.textContent = 'Jawaban tidak bisa dibuka. Coba minta izin lagi.'; }
+      } catch { st.textContent = tr('Jawaban tidak bisa dibuka. Coba minta izin lagi.'); }
     });
-    req.ready.catch(() => { st.textContent = 'Permintaan belum terkirim. Cek koneksi lalu coba lagi.'; });
+    req.ready.catch(() => { st.textContent = tr('Permintaan belum terkirim. Cek koneksi lalu coba lagi.'); });
   })();
 }
 
 window.addEventListener('prompter-denied', () => {
   confirmSheet({
-    ic: 'shield-alert', title: 'Server menolak ruangan ini',
-    body: 'Aturan Firebase belum diperbarui untuk versi ini, atau ruangan sudah 7 hari tidak dipakai. Kalau ruangannya baru, tempel isi <b>database.rules.json</b> terbaru di Firebase Console, bagian Realtime Database, tab Rules, lalu tekan Publish.',
-    yes: 'Buat ruangan baru', no: 'Tutup'
+    ic: 'shield-alert', title: tr('Server menolak ruangan ini'),
+    body: `${tr('Aturan Firebase belum diperbarui untuk versi ini, atau ruangan sudah 7 hari tidak dipakai. Kalau ruangannya baru, tempel isi')} <b>database.rules.json</b> ${tr('terbaru di Firebase Console, bagian Realtime Database, tab Rules, lalu tekan Publish.')}`,
+    yes: tr('Buat ruangan baru'), no: tr('Tutup')
   }, () => { localStorage.removeItem(K('lastRoom')); if (room) { room.close(); room = null; } location.hash = ''; });
 });
 
@@ -801,9 +805,9 @@ function askPrecheck(list) {
     const off = list.filter(x => x[3]).map(x => x[3]);
     const w = document.createElement('div');
     w.className = 'modal';
-    w.innerHTML = `<div class="sheet alert"><div class="alert-ic">${icon('triangle-alert')}</div><b>Cek sebelum rekam</b>
+    w.innerHTML = `<div class="sheet alert"><div class="alert-ic">${icon('triangle-alert')}</div><b>${tr('Cek sebelum rekam')}</b>
       <ul class="checklist">${list.map(([n, ic, t]) => `<li>${icon(ic)}<span><b>${C.esc(n)}</b>${C.esc(t)}</span></li>`).join('')}</ul>
-      <div class="alert-act${off.length ? ' three' : ''}">${off.length ? `<button class="btn primary" data-arm>Nyalakan semua lalu rekam</button>` : ''}<button class="btn" data-no>Batal</button><button class="btn ${off.length ? '' : 'primary'}" data-yes>${off.length ? 'Rekam tanpa mereka' : 'Tetap rekam'}</button></div></div>`;
+      <div class="alert-act${off.length ? ' three' : ''}">${off.length ? `<button class="btn primary" data-arm>${tr('Nyalakan semua lalu rekam')}</button>` : ''}<button class="btn" data-no>${tr('Batal')}</button><button class="btn ${off.length ? '' : 'primary'}" data-yes>${off.length ? tr('Rekam tanpa mereka') : tr('Tetap rekam')}</button></div></div>`;
     document.body.appendChild(w);
     const done = v => { w.remove(); res(v); };
     w.querySelector('[data-no]').onclick = () => done(false);
@@ -880,14 +884,14 @@ function openEditor() {
   const wrap = document.createElement('div');
   wrap.className = 'modal';
   wrap.innerHTML = `<div class="sheet">
-    <div class="sheet-h"><button class="ibtn" data-x aria-label="Batal">${icon('x')}</button><b>Naskah</b><button class="ibtn primary" data-save aria-label="Simpan">${icon('check')}</button></div>
-    <textarea spellcheck="false" placeholder="Tulis naskah…"></textarea>
-    <div class="sheet-f muted small"><span data-count></span><span># adegan · // catatan · [JEDA]</span></div>
+    <div class="sheet-h"><button class="ibtn" data-x aria-label="${tr('Batal')}">${icon('x')}</button><b>${tr('Naskah')}</b><button class="ibtn primary" data-save aria-label="${tr('Simpan')}">${icon('check')}</button></div>
+    <textarea spellcheck="false" placeholder="${tr('Tulis naskah…')}"></textarea>
+    <div class="sheet-f muted small"><span data-count></span><span>${tr('# adegan · // catatan · [JEDA]')}</span></div>
   </div>`;
   document.body.appendChild(wrap);
   const ta = wrap.querySelector('textarea');
   ta.value = room.script?.text || '';
-  const cnt = () => { const st = C.scriptStats(ta.value, room.st.wpm), L = ta.value.length; wrap.querySelector('[data-count]').innerHTML = `${st.words} kata · ${C.fmtDur(st.dur)} · ${st.sentences} kalimat${st.longs.length ? ` · <b class="warnt">${st.longs.length} terlalu panjang</b>` : ''}${L > C.MAX_SCRIPT * 0.85 ? ` · <b class="${L > C.MAX_SCRIPT ? 'badt' : 'warnt'}">${L.toLocaleString('id-ID')}/${C.MAX_SCRIPT.toLocaleString('id-ID')} karakter</b>` : ''}`; };
+  const cnt = () => { const st = C.scriptStats(ta.value, room.st.wpm), L = ta.value.length; wrap.querySelector('[data-count]').innerHTML = `${tr('{0} kata · {1} · {2} kalimat', st.words, C.fmtDur(st.dur), st.sentences)}${st.longs.length ? ` · <b class="warnt">${tr('{0} terlalu panjang', st.longs.length)}</b>` : ''}${L > C.MAX_SCRIPT * 0.85 ? ` · <b class="${L > C.MAX_SCRIPT ? 'badt' : 'warnt'}">${tr('{0}/{1} karakter', L.toLocaleString(LOCALE), C.MAX_SCRIPT.toLocaleString(LOCALE))}</b>` : ''}`; };
   cnt(); ta.addEventListener('input', cnt);
   const close = () => wrap.remove();
   wrap.querySelector('[data-x]').onclick = close;
@@ -898,8 +902,8 @@ function openEditor() {
     if (text.length > C.MAX_SCRIPT) { toast(C.tooLongMsg(text.length)); return; }
     close();
     Promise.resolve(room.setText(text)).then(() => room.actions.reset())
-      .then(() => toast('Naskah tersimpan'))
-      .catch(e => { localStorage.setItem('prompter:lastScript', text); if (!e || e.code !== 'too-long') toast('Naskah belum tersimpan ke ruangan. Cek koneksi lalu simpan lagi.'); });
+      .then(() => toast(tr('Naskah tersimpan')))
+      .catch(e => { localStorage.setItem('prompter:lastScript', text); if (!e || e.code !== 'too-long') toast(tr('Naskah belum tersimpan ke ruangan. Cek koneksi lalu simpan lagi.')); });
   };
   setTimeout(() => ta.focus(), 50);
 }
@@ -916,17 +920,17 @@ function renderLobby() {
   <main class="lobby${desk ? ' desk' : ''}">
     <div class="lobby-a">
     ${roomInfoHTML()}
-    <h2 class="sec">Perangkat ini sebagai</h2>
+    <h2 class="sec">${tr('Perangkat ini sebagai')}</h2>
     <div class="list">${roles.map(r => `<button class="row ${setup.role === r ? 'on' : ''}" data-role="${r}">${squircle(r)}<span class="row-t"><b>${roleName(r, desk ? 3 : setup.count)}</b><span>${roleSub(r, desk ? 3 : setup.count)}</span></span>${setup.role === r ? icon('check') : icon('chevron-right')}</button>`).join('')}</div>
     </div><div class="lobby-b">
-    <h2 class="sec">Tersambung</h2>
+    <h2 class="sec">${tr('Tersambung')}</h2>
     <section class="card"><div id="devs"></div>
-      <label class="rename">${icon('pencil')}<input id="name" maxlength="24" value="${C.esc(room.name)}" aria-label="Nama perangkat"></label></section>
+      <label class="rename">${icon('pencil')}<input id="name" maxlength="24" value="${C.esc(room.name)}" aria-label="${tr('Nama perangkat')}"></label></section>
     <div class="list actions">
-      <button class="row" id="edit"><span class="sq-ic sm r-orange">${icon('square-pen')}</span><span class="row-t"><b>Edit naskah</b></span>${icon('chevron-right')}</button>
-      ${desk ? '' : `<button class="row" id="reset"><span class="sq-ic sm r-gray">${icon('users')}</span><span class="row-t"><b>Ubah jumlah perangkat</b></span>${icon('chevron-right')}</button>`}
-      <button class="row" id="leave"><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>Keluar dari ruangan</b></span>${icon('chevron-right')}</button>
-      <button class="row" id="closeroom"><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>Tutup ruangan</b><span>Hapus naskah dan data ruangan untuk semua perangkat</span></span>${icon('chevron-right')}</button>
+      <button class="row" id="edit"><span class="sq-ic sm r-orange">${icon('square-pen')}</span><span class="row-t"><b>${tr('Edit naskah')}</b></span>${icon('chevron-right')}</button>
+      ${desk ? '' : `<button class="row" id="reset"><span class="sq-ic sm r-gray">${icon('users')}</span><span class="row-t"><b>${tr('Ubah jumlah perangkat')}</b></span>${icon('chevron-right')}</button>`}
+      <button class="row" id="leave"><span class="sq-ic sm r-gray">${icon('log-out')}</span><span class="row-t"><b>${tr('Keluar dari ruangan')}</b></span>${icon('chevron-right')}</button>
+      <button class="row" id="closeroom"><span class="sq-ic sm r-red">${icon('trash-2')}</span><span class="row-t"><b>${tr('Tutup ruangan')}</b><span>${tr('Hapus naskah dan data ruangan untuk semua perangkat')}</span></span>${icon('chevron-right')}</button>
     </div>
     </div>
   </main>`;
@@ -958,14 +962,14 @@ function renderPrompter() {
     <div class="cd" id="cd" hidden></div>
     <div class="recbadge" id="recbadge" hidden></div>
     <div class="ptools show" id="ptools">
-      <div class="ptop">${header(`<span class="modepill" id="modepill" hidden>${icon('graduation-cap')}Latihan</span><span class="scenepill" id="scenepill" hidden></span><span class="camstats inline" data-camstat></span><button class="ibtn round glass" id="pipbtn" hidden aria-label="Tampilkan gambar kamera">${icon('user-round')}</button><button class="ibtn round glass" data-act="mirror-quick" aria-label="Cermin cepat">${icon('flip-horizontal-2')}</button>`)}</div>
+      <div class="ptop">${header(`<span class="modepill" id="modepill" hidden>${icon('graduation-cap')}${tr('Latihan')}</span><span class="scenepill" id="scenepill" hidden></span><span class="camstats inline" data-camstat></span><button class="ibtn round glass" id="pipbtn" hidden aria-label="${tr('Tampilkan gambar kamera')}">${icon('user-round')}</button><button class="ibtn round glass" data-act="mirror-quick" aria-label="${tr('Cermin cepat')}">${icon('flip-horizontal-2')}</button>`)}</div>
       <div class="pbar" id="pbar"></div>
-      <div class="pinfo"><span data-out="wpm">130</span> kpm · <span data-out="left"></span></div>
+      <div class="pinfo"><span data-out="wpm">130</span> ${tr('kpm ·')} <span data-out="left"></span></div>
     </div>
     <div class="panel" id="panel" hidden>
       <div class="panel-in">
         <div class="grabber"></div>
-        <div class="sheet-h"><span></span><b>Kendali</b><button class="ibtn round" id="close" aria-label="Tutup">${icon('x')}</button></div>
+        <div class="sheet-h"><span></span><b>${tr('Kendali')}</b><button class="ibtn round" id="close" aria-label="${tr('Tutup')}">${icon('x')}</button></div>
         ${controlsHTML()}
       </div>
     </div>
@@ -978,18 +982,18 @@ function renderPrompter() {
   const panel = $('#panel'), tools = $('#ptools'), pbar = $('#pbar');
   const drawBar = () => {
     pbar.innerHTML = pro()
-      ? `<button class="pb" data-act="para-prev" aria-label="Paragraf sebelumnya">${icon('skip-back')}</button>
-         <button class="pb" data-act="slower" aria-label="Lebih lambat">${icon('minus')}</button>
-         <button class="pb main" data-act="main" aria-label="Rekam atau mulai"></button>
-         <button class="pb" data-act="faster" aria-label="Lebih cepat">${icon('plus')}</button>
-         <button class="pb" data-act="para-next" aria-label="Paragraf berikutnya">${icon('skip-forward')}</button>
+      ? `<button class="pb" data-act="para-prev" aria-label="${tr('Paragraf sebelumnya')}">${icon('skip-back')}</button>
+         <button class="pb" data-act="slower" aria-label="${tr('Lebih lambat')}">${icon('minus')}</button>
+         <button class="pb main" data-act="main" aria-label="${tr('Rekam atau mulai')}"></button>
+         <button class="pb" data-act="faster" aria-label="${tr('Lebih cepat')}">${icon('plus')}</button>
+         <button class="pb" data-act="para-next" aria-label="${tr('Paragraf berikutnya')}">${icon('skip-forward')}</button>
          <span class="pb-sep"></span>
-         <button class="pb" data-act="practice" aria-label="Mode latihan">${icon('graduation-cap')}</button>
-         <button class="pb" data-act="good" data-hide-rec aria-label="Tandai take bagus">${icon('star')}</button>
-         <button class="pb flub" data-act="flub" aria-label="Tandai salah ucap">${icon('flag')}</button>
-         <button class="pb" id="more" aria-label="Kendali">${icon('sliders-horizontal')}</button>`
-      : `<button class="pb main" data-act="main" aria-label="Mulai"></button>
-         <button class="pb" id="more" aria-label="Kendali">${icon('sliders-horizontal')}</button>`;
+         <button class="pb" data-act="practice" aria-label="${tr('Mode latihan')}">${icon('graduation-cap')}</button>
+         <button class="pb" data-act="good" data-hide-rec aria-label="${tr('Tandai take bagus')}">${icon('star')}</button>
+         <button class="pb flub" data-act="flub" aria-label="${tr('Tandai salah ucap')}">${icon('flag')}</button>
+         <button class="pb" id="more" aria-label="${tr('Kendali')}">${icon('sliders-horizontal')}</button>`
+      : `<button class="pb main" data-act="main" aria-label="${tr('Mulai')}"></button>
+         <button class="pb" id="more" aria-label="${tr('Kendali')}">${icon('sliders-horizontal')}</button>`;
     $('#more').onclick = () => { panel.hidden = false; requestAnimationFrame(() => panel.classList.add('open')); };
   };
   drawBar();
@@ -1041,7 +1045,7 @@ function renderPrompter() {
     const now = room.sync.now(), s = room.st;
     tv.tick(drag && drag.cur != null ? drag.cur : (wheelPos != null ? wheelPos : room.pos(now)));
     const cv = C.cdView(s, now);
-    cd.hidden = !cv; if (cv) { cd.classList.toggle('breath', cv.breath); cd.innerHTML = cv.breath ? `<span class="br" style="--f:${cv.frac.toFixed(3)}"></span><small>Tarik napas</small>` : cv.num; }
+    cd.hidden = !cv; if (cv) { cd.classList.toggle('breath', cv.breath); cd.innerHTML = cv.breath ? `<span class="br" style="--f:${cv.frac.toFixed(3)}"></span><small>${tr('Tarik napas')}</small>` : cv.num; }
     const recOn = s.rec && s.rec.on;
     view.classList.toggle('recording', !!recOn);
     rb.hidden = !recOn; if (recOn) rb.textContent = `● ${s.rec.scene >= 0 ? C.sceneLabel(s.rec.scene) + ' ' : ''}T${s.rec.n} · ${C.fmtDur(now - s.rec.at)}`;
@@ -1059,29 +1063,29 @@ function renderRemote() {
   <main class="remote">
     <div class="peek" id="peek"></div>
     <div class="camstats" data-camstat></div>
-    <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}Rekam</button><button data-act="mode-practice">${icon('graduation-cap')}Latihan</button></div>
+    <div class="modeseg seg" data-modeseg><button data-act="mode-rec">${icon('circle-dot')}${tr('Rekam')}</button><button data-act="mode-practice">${icon('graduation-cap')}${tr('Latihan')}</button></div>
     <div data-scenebox></div>
     <div class="wheel" id="wheel">
-      <button class="wk top" data-act="faster" aria-label="Lebih cepat">${icon('plus')}</button>
-      <button class="wk bottom" data-act="slower" aria-label="Lebih lambat">${icon('minus')}</button>
-      <button class="wk left" data-act="para-prev" aria-label="Paragraf sebelumnya">${icon('skip-back')}</button>
-      <button class="wk right" data-act="para-next" aria-label="Paragraf berikutnya">${icon('skip-forward')}</button>
-      <button class="bigbtn" data-act="main" aria-label="Rekam atau mulai"></button>
+      <button class="wk top" data-act="faster" aria-label="${tr('Lebih cepat')}">${icon('plus')}</button>
+      <button class="wk bottom" data-act="slower" aria-label="${tr('Lebih lambat')}">${icon('minus')}</button>
+      <button class="wk left" data-act="para-prev" aria-label="${tr('Paragraf sebelumnya')}">${icon('skip-back')}</button>
+      <button class="wk right" data-act="para-next" aria-label="${tr('Paragraf berikutnya')}">${icon('skip-forward')}</button>
+      <button class="bigbtn" data-act="main" aria-label="${tr('Rekam atau mulai')}"></button>
       <span class="wheel-hint" id="whint"></span>
     </div>
-    <div class="remote-info"><span class="val"><b data-out="wpm">130</b><small>kpm</small></span><span class="mini" data-out="left"></span></div>
+    <div class="remote-info"><span class="val"><b data-out="wpm">130</b><small>${tr('kpm')}</small></span><span class="mini" data-out="left"></span></div>
     <div class="quick">
-      <button class="qbtn" data-act="text" aria-label="Teks"></button>
-      <button class="qbtn flub" data-act="flub" aria-label="Tandai salah ucap">${icon('flag')}<span>Salah</span></button>
-      <button class="qbtn good" data-act="good" data-hide-rec aria-label="Take bagus">${icon('star')}<span>Bagus</span></button>
-      <button class="qbtn" data-act="mirror-quick" data-hide-rec aria-label="Cermin">${icon('flip-horizontal-2')}<span>Cermin</span></button>
-      <button class="qbtn" data-act="back" data-hide-rec aria-label="Mundur 5 detik">${icon('rotate-ccw')}<span>5 dtk</span></button>
-      <button class="qbtn" id="more" aria-label="Lainnya">${icon('sliders-horizontal')}<span>Lainnya</span></button>
+      <button class="qbtn" data-act="text" aria-label="${tr('Teks')}"></button>
+      <button class="qbtn flub" data-act="flub" aria-label="${tr('Tandai salah ucap')}">${icon('flag')}<span>${tr('Salah')}</span></button>
+      <button class="qbtn good" data-act="good" data-hide-rec aria-label="${tr('Take bagus')}">${icon('star')}<span>${tr('Bagus')}</span></button>
+      <button class="qbtn" data-act="mirror-quick" data-hide-rec aria-label="${tr('Cermin')}">${icon('flip-horizontal-2')}<span>${tr('Cermin')}</span></button>
+      <button class="qbtn" data-act="back" data-hide-rec aria-label="${tr('Mundur 5 detik')}">${icon('rotate-ccw')}<span>${tr('5 dtk')}</span></button>
+      <button class="qbtn" id="more" aria-label="${tr('Lainnya')}">${icon('sliders-horizontal')}<span>${tr('Lainnya')}</span></button>
     </div>
-    <h2 class="sec">Tersambung</h2>
+    <h2 class="sec">${tr('Tersambung')}</h2>
     <section class="card"><div id="devs"></div></section>
   </main>
-  <div class="panel" id="panel" hidden><div class="panel-in"><div class="grabber"></div><div class="sheet-h"><span></span><b>Kendali</b><button class="ibtn round" id="close" aria-label="Tutup">${icon('x')}</button></div>${controlsHTML()}</div></div>`;
+  <div class="panel" id="panel" hidden><div class="panel-in"><div class="grabber"></div><div class="sheet-h"><span></span><b>${tr('Kendali')}</b><button class="ibtn round" id="close" aria-label="${tr('Tutup')}">${icon('x')}</button></div>${controlsHTML()}</div></div>`;
   C.keepAwake(true);
   keyboard();
   bindHeader(app);
